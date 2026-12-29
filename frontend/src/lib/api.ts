@@ -1,11 +1,11 @@
 import { supabase } from './auth'
 import type { Audit } from './types'
 
-const BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '')
+// Empty means the API is on the same address as the website, as it is on Vercel.
+const BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/$/, '')
 const STORE = 'bizaudit.auditIds'
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
-  if (!BASE) throw new Error('The frontend is not configured: set VITE_API_BASE_URL.')
   const headers = new Headers(init.headers)
   const token = (await supabase?.auth.getSession())?.data.session?.access_token
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -37,7 +37,13 @@ export async function startAudit(url: string): Promise<Audit> {
   const res = await request('/api/audits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
   const audit: Audit = await res.json()
   remember(audit.id)
+  runAudit(audit.id)
   return audit
+}
+
+/** Vercel only works while a request is open, so this one carries the audit. The results page polls for progress. */
+function runAudit(id: string) {
+  request(`/api/audits/${encodeURIComponent(id)}/run`, { method: 'POST' }).catch(() => { /* polling reports the outcome */ })
 }
 
 export const getAudit = async (id: string): Promise<Audit> => (await request(`/api/audits/${encodeURIComponent(id)}`)).json()

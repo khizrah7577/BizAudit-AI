@@ -10,7 +10,7 @@ Google PageSpeed Insights (Lighthouse), Supabase, ReportLab, n8n (optional).
 ```mermaid
 flowchart LR
   U[Browser] --> F[React on Vercel]
-  F -->|REST| A[FastAPI on Render]
+  F -->|REST| A[FastAPI on Vercel]
   A --> C[Scanners]
   C -->|SSRF-safe fetch| W[Audited page]
   C --> P[Google PageSpeed]
@@ -63,12 +63,22 @@ Import `n8n/bizaudit-workflow.json`, activate it, put its production webhook URL
 email or CRM nodes. The payload has `event`, `audit_id`, `url`, `status`, `issue_count`. If you set a secret,
 verify the `X-BizAudit-Signature` header (HMAC-SHA256 of the raw body).
 
-## Deploy (no local CLI needed)
-1. Push this folder to a GitHub repository named `BizAudit-AI`.
-2. **Render:** New > Blueprint, choose the repository (`render.yaml`), enter the secret values.
-3. **Vercel:** Import the repository, set Root Directory to `frontend`, add `VITE_API_BASE_URL` = your Render URL.
-4. Set `FRONTEND_ORIGIN` on Render to the Vercel URL and redeploy.
-5. Check `https://YOUR-API/api/health`, then run an audit from the Vercel site.
+## Deploy
+`vercel.json` puts the website and the API in one Vercel project, on one address.
+
+1. **Supabase:** Create a project and run `supabase/schema.sql` in the SQL editor. Vercel needs it: audits held in
+   memory would be lost between requests.
+2. **Vercel:** Import the repository and keep the Root Directory as the repository root.
+3. In the Vercel project's **Settings > Environment Variables**, add `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
+   `SUPABASE_SERVICE_ROLE_KEY` (mark this one as sensitive), and optionally `PAGESPEED_API_KEY`. Then redeploy.
+   The first two are public and are also built into the website. `VITE_API_BASE_URL` stays unset.
+4. Check that `/api/health` shows `"database": true`, then run an audit.
+
+The per-IP audit limit is counted separately by each running server copy, so on Vercel it is approximate. For a
+strict limit, add a Vercel Firewall rate-limit rule on `/api/audits`.
+
+`render.yaml` still works for hosting the API on Render instead; Render may ask for a payment card. In that case set
+`VITE_API_BASE_URL` on the website and `FRONTEND_ORIGIN` on Render.
 
 ## Test
 ```powershell

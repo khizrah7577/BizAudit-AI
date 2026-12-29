@@ -33,6 +33,14 @@ class MemoryRepository:
         record = self.items.get(audit_id)
         return dict(record) if record else None
 
+    async def claim(self, audit_id):
+        """Move a queued audit to running. Returns None if someone else got there first."""
+        record = self.items.get(audit_id)
+        if not record or record["status"] != "queued":
+            return None
+        record.update(status="running", updated_at=now())
+        return dict(record)
+
     async def update(self, audit_id, fields):
         self.items[audit_id].update(fields, updated_at=now())
 
@@ -55,7 +63,9 @@ class SupabaseRepository:
 
     def __init__(self, url: str, service_key: str):
         self.base = f"{url}/rest/v1"
-        self.headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+        self.headers = {"apikey": service_key}
+        if not service_key.startswith("sb_"):  # Only the older JWT keys may be used as a bearer token.
+            self.headers["Authorization"] = f"Bearer {service_key}"
 
     async def _call(self, method, table, *, params=None, json=None, prefer=None):
         headers = dict(self.headers)
@@ -85,6 +95,11 @@ class SupabaseRepository:
 
     async def get(self, audit_id):
         rows = await self._call("GET", "audits", params={"id": f"eq.{audit_id}", "select": "*"})
+        return self._flatten(rows[0]) if rows else None
+
+    async def claim(self, audit_id):
+        rows = await self._call("PATCH", "audits", params={"id": f"eq.{audit_id}", "status": "eq.queued"},
+                                json={"status": "running", "updated_at": now()}, prefer="return=representation")
         return self._flatten(rows[0]) if rows else None
 
     async def update(self, audit_id, fields):

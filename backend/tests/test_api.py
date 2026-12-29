@@ -78,3 +78,43 @@ def test_pagespeed_reports_refusals(monkeypatch):
                         lambda **kw: real(transport=httpx.MockTransport(lambda r: httpx.Response(403, json={}))))
     result = asyncio.run(pagespeed.run("https://example.com", "mobile", "test-key"))
     assert not result["available"] and "403" in result["error"] and result["score"] is None
+
+
+def test_serverless_audit_runs_inside_its_own_request(client, monkeypatch):
+    monkeypatch.setattr(audit_api, "settings", type("S", (), {"serverless": True}))
+    created = client.post("/api/audits", json={"url": "example.com"}).json()
+    path = f"/api/audits/{created['id']}"
+    assert client.get(path).json()["status"] == "queued"
+    bare = client.build_request("POST", f"{path}/run")
+    bare.headers.pop("content-length", None)  # curl and some proxies leave it out
+    done = client.send(bare).json()
+    assert done["status"] == "completed"
+    assert client.post(f"{path}/run").json() == done  # a second call changes nothing
+
+
+def test_an_audit_is_claimed_once():
+    import asyncio
+    from app.database.repository import MemoryRepository
+
+    async def go():
+        repo = MemoryRepository()
+        audit = await repo.create("https://example.com", None)
+        return [await repo.claim(audit["id"]) for _ in range(2)]
+    first, second = asyncio.run(go())
+    assert first["status"] == "running" and second is None
+
+
+def test_supabase_claim_is_conditional_and_supports_both_key_types(monkeypatch):
+    import asyncio
+    from app.database import repository
+    real, seen = httpx.AsyncClient, []
+
+    def reply(request):
+        seen.append(request)
+        return httpx.Response(200, json=[])
+    monkeypatch.setattr(repository.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(reply)))
+    for key in ("sb_secret_test", "eyJtest"):
+        assert asyncio.run(repository.SupabaseRepository("https://x.test", key).claim("abc")) is None
+    assert seen[0].method == "PATCH" and seen[0].url.params["status"] == "eq.queued"
+    assert "authorization" not in seen[0].headers and seen[1].headers["authorization"] == "Bearer eyJtest"

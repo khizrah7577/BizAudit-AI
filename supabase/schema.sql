@@ -81,3 +81,14 @@ create policy own_scores on public.audit_scores for select to authenticated
   using (exists (select 1 from public.audits a where a.id = audit_id and a.user_id = auth.uid()));
 create policy own_reports on public.reports for select to authenticated
   using (exists (select 1 from public.audits a where a.id = audit_id and a.user_id = auth.uid()));
+
+-- Explicit API access, independent of the project's default. Guests (anon) get nothing, signed-in users
+-- can only read (filtered by the policies above), and the backend's secret key can read and write.
+revoke all on public.users, public.websites, public.audits, public.audit_checks,
+  public.performance_metrics, public.audit_scores, public.reports from anon, authenticated;
+grant usage on schema public to authenticated, service_role;
+grant select on public.users, public.websites, public.audits, public.audit_checks,
+  public.performance_metrics, public.audit_scores, public.reports to authenticated;
+grant select, insert, update, delete on public.users, public.websites, public.audits, public.audit_checks,
+  public.performance_metrics, public.audit_scores, public.reports to service_role;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;

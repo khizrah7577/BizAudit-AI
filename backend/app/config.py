@@ -22,7 +22,9 @@ class Settings:
     n8n_webhook_url: str = field(default_factory=lambda: _env("N8N_WEBHOOK_URL"))
     n8n_webhook_secret: str = field(default_factory=lambda: _env("N8N_WEBHOOK_SECRET"))
     frontend_origin: str = field(default_factory=lambda: _env("FRONTEND_ORIGIN") or "http://localhost:5173")
-    trust_proxy: bool = field(default_factory=lambda: _env("TRUST_PROXY").lower() == "true")
+    # Vercel sets VERCEL=1, overwrites X-Forwarded-For itself, and may stop work once a response is sent.
+    serverless: bool = field(default_factory=lambda: _env("VERCEL") == "1")
+    trust_proxy: bool = field(default_factory=lambda: _env("TRUST_PROXY").lower() == "true" or _env("VERCEL") == "1")
 
     @property
     def database_enabled(self) -> bool:

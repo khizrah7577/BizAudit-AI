@@ -18,7 +18,8 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_methods
 
 @app.middleware("http")
 async def limit_body(request: Request, call_next):
-    if request.method == "POST":
+    # The /run route never reads a body, and clients may omit the length when there is none.
+    if request.method == "POST" and not request.url.path.endswith("/run"):
         length = request.headers.get("content-length")
         if not length or not length.isdigit() or int(length) > 10_000:
             return JSONResponse({"detail": "Request body too large or length missing."}, status_code=413)

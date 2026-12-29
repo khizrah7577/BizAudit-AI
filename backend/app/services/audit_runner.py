@@ -47,8 +47,9 @@ async def collect(url: str) -> dict:
 async def run_audit(audit_id: str, repo) -> None:
     async with _slots:
         try:
-            audit = await repo.get(audit_id)
-            await repo.update(audit_id, {"status": "running"})
+            audit = await repo.claim(audit_id)
+            if not audit:
+                return  # Another request is already running it.
             results = await collect(audit["url"])
             audit.update(results)
             audit["insights"] = await add_insights(audit, settings.insight_provider)
