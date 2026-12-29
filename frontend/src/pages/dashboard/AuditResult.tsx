@@ -24,11 +24,14 @@ const metricRows = (m: Metrics): Row[] => [
   ['Interaction to Next Paint', m.inp_ms == null ? 'No real-visitor data' : ms(m.inp_ms)], ['First Contentful Paint', ms(m.fcp_ms)], ['Total Blocking Time', ms(m.tbt_ms)],
 ]
 
-function Issues({ audit, category }: { audit: Audit; category: Category | Category[] }) {
-  const list = (audit.issues ?? []).filter((i) => category.includes(i.category))
+function Issues({ audit, category }: { audit: Audit; category: Category }) {
+  const list = (audit.issues ?? []).filter((i) => i.category === category)
+  // The Summary tab only lists problems reaching the site; the other tabs list the rest.
+  if (!list.length && category === 'availability') return null
+  const unmeasured = category !== 'availability' && audit.scores?.[category] == null
   return (
-    <section><h2 className="mb-4 mt-9 text-2xl">{list.length ? `${list.length} to fix` : 'Nothing to fix'}</h2>
-      {list.length ? <div className="space-y-4">{list.map((i) => <IssueCard key={i.key} issue={i} />)}</div> : <p className="card p-6 text-muted">The checks that ran found no problems here.</p>}
+    <section><h2 className="mb-4 mt-9 text-2xl">{list.length ? `${list.length} to fix` : unmeasured ? 'Not enough data' : 'Nothing to fix'}</h2>
+      {list.length ? <div className="space-y-4">{list.map((i) => <IssueCard key={i.key} issue={i} />)}</div> : <p className="card p-6 text-muted">{unmeasured ? 'Too little could be measured here to say whether anything needs fixing.' : 'The checks that ran found no problems here.'}</p>}
     </section>
   )
 }
