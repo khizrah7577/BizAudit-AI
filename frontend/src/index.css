@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; color-scheme: dark; }
+body { @apply bg-ink font-sans text-slate-200 antialiased; overflow-x: clip; }
+h1, h2, h3 { @apply font-display text-white tracking-tight; }
+section[id] { scroll-margin-top: 5rem; }
+
+@layer components {
+  .glass { @apply rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-violet-600 text-white shadow-[0_0_32px_-8px_#8b5cf6] hover:bg-violet-500 hover:shadow-[0_0_44px_-6px_#8b5cf6]; }
+  .btn-ghost { @apply btn border border-white/15 text-white hover:bg-white/10; }
+  .input { @apply w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-cyanx focus:outline-none; }
+}
+
+.aurora { background: radial-gradient(60rem 30rem at 75% 0%, rgb(139 92 246 / .18), transparent 70%), radial-gradient(40rem 25rem at 0% 30%, rgb(34 211 238 / .08), transparent 70%); }
+.float { animation: float 6s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-10px); } }
+.orbit { animation: spin 18s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
