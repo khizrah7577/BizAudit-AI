@@ -34,11 +34,46 @@ def analyze_html(html: bytes | str, base_url: str, headers: dict | None = None) 
         else:
             external += 1
 
+    def named(tag) -> bool:
+        return bool(tag.get_text(strip=True) or tag.get("aria-label") or tag.get("aria-labelledby") or tag.get("title")
+                    or any(i.get("alt") for i in tag.find_all("img"))
+                    or any(t.get_text(strip=True) for t in tag.find_all("title")))
+
+    links = soup.find_all("a", href=True)
+    fields = [f for f in soup.find_all(["input", "select", "textarea"])
+              if (f.get("type") or "text").lower() not in ("hidden", "submit", "button", "reset", "image")]
+    label_for = {label.get("for") for label in soup.find_all("label") if label.get("for")}
+
+    def labelled(field) -> bool:
+        return bool(field.get("aria-label") or field.get("aria-labelledby") or field.get("title")
+                    or (field.get("id") and field["id"] in label_for) or field.find_parent("label"))
+
+    insecure = None
+    if urlsplit(base_url).scheme == "https":
+        sources = [t.get("src") for t in soup.find_all(["img", "script", "iframe", "source", "video", "audio"])]
+        sources += [t.get("href") for t in soup.find_all("link", rel=True)
+                    if {"stylesheet", "icon", "preload"} & {r.lower() for r in t["rel"]}]
+        insecure = sum(1 for u in sources if u and u.strip().lower().startswith("http://"))
+
+    structured = bool(soup.find("script", type="application/ld+json") or soup.find(attrs={"itemscope": True}))
+    lang = _clean(soup.html.get("lang"), 40) if soup.html else ""
+
     og = {}
     for tag in soup.find_all("meta", property=True):
         prop = str(tag.get("property", "")).lower()
         if prop.startswith("og:"):
             og[prop] = _clean(tag.get("content"), 300)
+
+    links_unnamed = sum(1 for a in links if not named(a))
+    responsive = {
+        "srcset_images": sum(1 for i in images if i.get("srcset")) + len(soup.select("picture source[srcset]")),
+        "inline_media_queries": any("@media" in s.get_text() for s in soup.find_all("style")),
+    }
+
+    # Last, because it removes tags whose text visitors never see.
+    for tag in soup(["script", "style", "noscript", "template", "svg"]):
+        tag.decompose()
+    word_count = len((soup.body or soup).get_text(" ").split())
 
     return {
         "title": _clean(title_tag.get_text()) if title_tag else None,
@@ -55,8 +90,13 @@ def analyze_html(html: bytes | str, base_url: str, headers: dict | None = None) 
         "viewport": meta("name", "viewport"),
         "internal_links": len(internal),
         "external_links": external,
-        "responsive_signals": {
-            "srcset_images": sum(1 for i in images if i.get("srcset")),
-            "inline_media_queries": any("@media" in s.get_text() for s in soup.find_all("style")),
-        },
+        "word_count": word_count,
+        "structured_data": structured,
+        "lang": lang or None,
+        "form_fields": len(fields),
+        "form_fields_unlabelled": sum(1 for f in fields if not labelled(f)),
+        "links_total": len(links),
+        "links_unnamed": links_unnamed,
+        "insecure_resources": insecure,
+        "responsive_signals": responsive,
     }

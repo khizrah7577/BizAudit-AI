@@ -2,9 +2,11 @@ import asyncio
 import logging
 
 from ..config import settings
-from ..scanners import availability, issues, pagespeed, seo
+from ..insights.provider import add_insights
+from ..rules import Facts, evaluate
+from ..scanners import availability, pagespeed, seo, site
 from ..security.ssrf import FetchError, UnsafeURLError, safe_fetch
-from . import ai_analysis, notify
+from . import notify
 
 log = logging.getLogger("bizaudit.audit")
 _slots = asyncio.Semaphore(3)
@@ -12,7 +14,7 @@ _slots = asyncio.Semaphore(3)
 
 async def collect(url: str) -> dict:
     """Run every check. Missing data stays missing; nothing is estimated."""
-    seo_data, seo_error = None, None
+    seo_data, seo_error, page = None, None, None
     try:
         page = await safe_fetch(url)
         avail = availability.availability_report(page)
@@ -29,14 +31,17 @@ async def collect(url: str) -> dict:
         seo_error = "SEO checks skipped because the website could not be fetched."
 
     if avail["available"]:
-        perf = await pagespeed.run_both(avail["final_url"], settings.pagespeed_api_key)
+        perf, site_data = await asyncio.gather(pagespeed.run_both(avail["final_url"], settings.pagespeed_api_key),
+                                               site.collect(page))
     else:
         skipped = pagespeed.unavailable("Skipped because the website was not available.")
         perf = {"mobile": skipped, "desktop": dict(skipped)}
+        site_data = site.empty()
 
-    found, scores = issues.build(avail, seo_data, perf)
-    return {"availability": avail, "seo": seo_data, "seo_error": seo_error, "performance": perf,
-            "issues": found, "scores": scores}
+    report = evaluate(Facts(avail, seo_data, perf, site_data))
+    for metrics in perf.values():
+        metrics.pop("lighthouse_audits")
+    return {"availability": avail, "seo": seo_data, "seo_error": seo_error, "performance": perf, "site": site_data, **report}
 
 
 async def run_audit(audit_id: str, repo) -> None:
@@ -46,7 +51,7 @@ async def run_audit(audit_id: str, repo) -> None:
             await repo.update(audit_id, {"status": "running"})
             results = await collect(audit["url"])
             audit.update(results)
-            audit["ai"] = await ai_analysis.analyze(audit, settings.openai_api_key, settings.openai_model)
+            audit["insights"] = await add_insights(audit, settings.insight_provider)
             audit["status"] = "completed"
             await repo.save_results(audit_id, audit)
         except Exception:

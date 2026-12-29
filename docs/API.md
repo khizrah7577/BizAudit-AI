@@ -12,3 +12,7 @@ Base URL: `http://localhost:8000`. Interactive docs: `/docs`.
 
 Errors are `{"detail": "..."}`: 401 bad session, 404 unknown or not yours, 409 not finished, 413 body too large,
 422 invalid or blocked URL, 429 rate limited.
+
+A completed audit contains `availability`, `seo`, `site`, `performance`, `issues`, `scores`, `recommendations`
+(`summary`, `phases`, `strengths`), `checks` (counts) and `insights` (`null` unless an AI provider is configured).
+See [SCORING.md](SCORING.md) for `scores`.

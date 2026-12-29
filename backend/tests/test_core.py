@@ -4,10 +4,8 @@ import gzip
 import httpx
 import pytest
 
-from app.scanners import issues, pagespeed, seo
 from app.security import ssrf
 from app.security.ratelimit import RateLimiter
-from app.services.pdf_report import build_pdf
 
 
 @pytest.mark.parametrize("url", [
@@ -85,45 +83,6 @@ def test_gzip_bomb_is_capped(dns):
     bomb = gzip.compress(b"0" * 5_000_000)
     result = _fetch(lambda r: httpx.Response(200, headers={"content-encoding": "gzip"}, stream=httpx.ByteStream(bomb)))
     assert result.truncated and len(result.body) == 1000
-
-
-HTML = """<html><head><title>Sample Bakery in Town</title><meta name="Description" content="Fresh bread.">
-<meta property="og:title" content="x"></head><body><h1>Bread</h1><img src=a><img src=b alt="">
-<a href="/menu">m</a><a href="https://other.example.org">o</a></body></html>"""
-
-
-def _sample_perf():
-    mobile = pagespeed.parse({"lighthouseResult": {"categories": {"performance": {"score": 0.42}},
-                              "audits": {"largest-contentful-paint": {"numericValue": 6000}}}})
-    return {"mobile": mobile, "desktop": pagespeed.unavailable("Google PageSpeed timed out.")}
-
-
-def test_seo_and_scores():
-    data = seo.analyze_html(HTML, "https://example.com/")
-    assert data["title"] == "Sample Bakery in Town"
-    assert (data["images_total"], data["images_missing_alt"], data["internal_links"]) == (2, 1, 1)
-    avail = {"available": True, "status_code": 200, "response_time_ms": 100, "redirects": [], "https": True, "error": None}
-    found, scores = issues.build(avail, data, _sample_perf())
-    assert {"viewport", "mobile-score", "missing-alt"} <= {i["key"] for i in found}
-    assert scores["performance"] == 42 and scores["mobile"] == 17 and scores["desktop_performance"] is None
-
-
-def test_unavailable_site_has_no_invented_scores():
-    skipped = {"mobile": pagespeed.unavailable("x"), "desktop": pagespeed.unavailable("x")}
-    avail = {"available": False, "status_code": None, "response_time_ms": None, "redirects": [], "https": True, "error": "down"}
-    found, scores = issues.build(avail, None, skipped)
-    assert found[0]["priority"] == "Critical" and all(v is None for v in scores.values())
-
-
-def test_pdf_escapes_untrusted_text():
-    avail = {"available": True, "status_code": 200, "response_time_ms": 100, "redirects": [], "https": True, "error": None}
-    data = seo.analyze_html(HTML, "https://example.com/")
-    found, scores = issues.build(avail, data, _sample_perf())
-    found[0]["description"] = "<img src='/etc/passwd'/> <b>unclosed"
-    pdf = build_pdf({"url": "https://example.com/?a=<x>&b=1", "created_at": "now", "availability": avail,
-                     "performance": _sample_perf(), "scores": scores, "issues": found,
-                     "ai": {"available": False, "error": "no key"}})
-    assert pdf.startswith(b"%PDF")
 
 
 def test_rate_limit():

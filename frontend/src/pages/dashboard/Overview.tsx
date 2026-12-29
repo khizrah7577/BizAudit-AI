@@ -1,44 +1,59 @@
+import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Empty, ErrorState, Loading, ScoreCard } from '../../components/ui'
+import { Badge, Empty, ErrorState, Loading, PageTitle, Ring, ScoreCard } from '../../components/ui'
 import { listAudits } from '../../lib/api'
 import { useAsync } from '../../lib/useAsync'
+import type { Audit, Priority } from '../../lib/types'
+import { SCORE_LABELS } from './scores'
+
+const TONES: Record<Priority, string> = { Critical: 'bg-[#e58791]', High: 'bg-[#f3a878]', Medium: 'bg-[#ecc85f]', Low: 'bg-[#93bdea]' }
+
+function Priorities({ audit }: { audit: Audit }) {
+  const counts = (Object.keys(TONES) as Priority[]).map((p) => [p, audit.issues?.filter((i) => i.priority === p).length ?? 0] as const)
+  const max = Math.max(1, ...counts.map(([, n]) => n))
+  return (
+    <div className="card p-6">
+      <h2 className="mb-5 text-xl">Issues by priority</h2>
+      <ul className="space-y-4">
+        {counts.map(([p, n], i) => (
+          <li key={p} className="grid grid-cols-[4.5rem_1fr_1.5rem] items-center gap-3 text-sm">
+            <span>{p}</span>
+            <span className="h-3.5 overflow-hidden rounded-full bg-[#f3ebdf]"><motion.span className={`block h-full rounded-full ${TONES[p]}`} initial={{ width: 0 }} animate={{ width: `${(n / max) * 100}%` }} transition={{ delay: 0.1 * i, duration: 0.7, ease: 'easeOut' }} /></span>
+            <span className="text-right font-semibold tabular-nums">{n}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export default function Overview() {
   const { data, error, retry } = useAsync(listAudits)
   if (error) return <ErrorState message={error} onRetry={retry} />
   if (!data) return <Loading />
-  const latest = data[0]
-  if (!latest) return <Empty text="No audits yet. Your latest results will appear here." />
-  const av = latest.availability
-  const count = (p: string) => latest.issues?.filter((i) => i.priority === p).length ?? 0
+  if (!data.length) return <><PageTitle title="Overview" /><Empty text="Run your first audit and the results will show up here." /></>
+  const latest = data.find((a) => a.status === 'completed' && a.recommendations) ?? data[0]
+  const { scores, recommendations: plan } = latest
+  if (!scores || !plan) return <><PageTitle title="Overview" /><div className="card p-8"><p className="break-all font-semibold">{latest.url}</p><p className="my-4 text-muted">{latest.status === 'failed' ? latest.error : 'This audit is still running.'}</p><Link className="btn-primary" to={`/dashboard/audits/${latest.id}`}>Open audit</Link></div></>
+  const next = plan.phases.flatMap((p) => p.items).slice(0, 4)
 
   return (
-    <div className="space-y-6">
-      <div><h1 className="text-2xl">Overview</h1><p className="break-all text-sm text-slate-400">{latest.url} · {new Date(latest.created_at).toLocaleString()}</p></div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[['Audit status', latest.status], ['Availability', av ? (av.available ? 'Online' : 'Unavailable') : '—'], ['Response time', av?.response_time_ms != null ? `${av.response_time_ms} ms` : '—'], ['Detected issues', latest.issues ? String(latest.issues.length) : '—']].map(([k, v]) => (
-          <div key={k} className="glass p-5"><p className="text-xs uppercase text-slate-500">{k}</p><p className="mt-1 font-display text-xl capitalize text-white">{v}</p></div>
-        ))}
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <ScoreCard label="Performance" score={latest.scores?.performance} note="Google, mobile" />
-        <ScoreCard label="SEO" score={latest.scores?.seo} note="BizAudit rules" />
-        <ScoreCard label="Mobile" score={latest.scores?.mobile} note="BizAudit rules" />
-      </div>
-      {latest.issues && (
-        <div className="glass h-64 p-4">
-          <p className="mb-2 text-sm">Issues by priority</p>
-          <ResponsiveContainer width="100%" height="88%">
-            <BarChart data={['Critical', 'High', 'Medium', 'Low'].map((p) => ({ name: p, issues: count(p) }))}>
-              <XAxis dataKey="name" stroke="#64748b" fontSize={12} /><YAxis allowDecimals={false} stroke="#64748b" fontSize={12} width={28} />
-              <Tooltip cursor={{ fill: '#ffffff0d' }} contentStyle={{ background: '#101018', border: '1px solid #ffffff22' }} />
-              <Bar dataKey="issues" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+    <div className="space-y-5">
+      <PageTitle title="Overview">Your latest finished audit, from {new Date(latest.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.</PageTitle>
+      <section className="grid items-center gap-7 rounded-[2.25rem] border border-white/70 bg-gradient-to-br from-lavender to-pink p-7 shadow-soft sm:grid-cols-[auto_1fr] sm:p-9">
+        <div className="w-fit rounded-full bg-paper p-3"><Ring label="Overall score" score={scores.overall} size={136} stroke={3} /></div>
+        <div className="min-w-0">
+          <p className="break-all text-sm font-medium text-ink/75">{latest.url}</p>
+          <h2 className="mt-1 text-3xl">{scores.grade ?? 'No overall score'}</h2>
+          <p className="mb-5 mt-2 max-w-xl text-ink/80">{plan.summary}</p>
+          <Link to={`/dashboard/audits/${latest.id}`} className="btn-primary">See full results</Link>
         </div>
-      )}
-      <Link to={`/dashboard/audits/${latest.id}`} className="btn-primary">View full results</Link>
+      </section>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{SCORE_LABELS.map(([k, label]) => <ScoreCard key={k} label={label} score={scores[k]} note={scores.sources[k]} />)}</div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Priorities audit={latest} />
+        <div className="card p-6"><h2 className="mb-4 text-xl">Do these next</h2>{next.length ? <ul className="divide-y divide-line">{next.map((i) => <li key={i.key} className="flex items-center justify-between gap-3 py-3"><span>{i.title}</span><Badge priority={i.priority} /></li>)}</ul> : <p className="text-muted">Nothing to fix from the checks that ran.</p>}</div>
+      </div>
     </div>
   )
 }

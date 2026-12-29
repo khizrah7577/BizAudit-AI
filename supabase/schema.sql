@@ -1,4 +1,5 @@
--- Run once in the Supabase SQL editor.
+-- New installation: run once in the Supabase SQL editor.
+-- Already ran the version 1 schema? Run migrations/002_rule_engine.sql instead.
 create table public.users (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
@@ -26,7 +27,8 @@ create table public.audit_checks (
   audit_id uuid not null references public.audits(id) on delete cascade,
   category text not null, key text not null, title text not null, description text not null,
   why_it_matters text not null, priority text not null check (priority in ('Critical','High','Medium','Low')),
-  solution text not null
+  solution text not null,
+  effort text check (effort in ('Quick','Moderate','Involved'))
 );
 create table public.performance_metrics (
   id bigint generated always as identity primary key,
@@ -34,10 +36,10 @@ create table public.performance_metrics (
   strategy text not null check (strategy in ('mobile','desktop')),
   score int, lcp_ms numeric, cls numeric, inp_ms numeric, fcp_ms numeric, tbt_ms numeric, error text
 );
-create table public.ai_recommendations (
-  id bigint generated always as identity primary key,
-  audit_id uuid not null references public.audits(id) on delete cascade,
-  model text not null, content jsonb not null, created_at timestamptz not null default now()
+create table public.audit_scores (
+  audit_id uuid primary key references public.audits(id) on delete cascade,
+  overall int, performance int, seo int, mobile int, accessibility int, security int,
+  coverage int not null, created_at timestamptz not null default now()
 );
 create table public.reports (
   id bigint generated always as identity primary key,
@@ -48,7 +50,6 @@ create index on public.audits (user_id, created_at desc);
 create index on public.websites (domain);
 create index on public.audit_checks (audit_id);
 create index on public.performance_metrics (audit_id);
-create index on public.ai_recommendations (audit_id);
 create index on public.reports (audit_id);
 
 create function public.handle_new_user() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -66,7 +67,7 @@ alter table public.websites enable row level security;
 alter table public.audits enable row level security;
 alter table public.audit_checks enable row level security;
 alter table public.performance_metrics enable row level security;
-alter table public.ai_recommendations enable row level security;
+alter table public.audit_scores enable row level security;
 alter table public.reports enable row level security;
 
 create policy own_user on public.users for select to authenticated using (id = auth.uid());
@@ -76,7 +77,7 @@ create policy own_checks on public.audit_checks for select to authenticated
   using (exists (select 1 from public.audits a where a.id = audit_id and a.user_id = auth.uid()));
 create policy own_metrics on public.performance_metrics for select to authenticated
   using (exists (select 1 from public.audits a where a.id = audit_id and a.user_id = auth.uid()));
-create policy own_ai on public.ai_recommendations for select to authenticated
+create policy own_scores on public.audit_scores for select to authenticated
   using (exists (select 1 from public.audits a where a.id = audit_id and a.user_id = auth.uid()));
 create policy own_reports on public.reports for select to authenticated
   using (exists (select 1 from public.audits a where a.id = audit_id and a.user_id = auth.uid()));

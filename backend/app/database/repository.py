@@ -44,7 +44,9 @@ class MemoryRepository:
         return sorted(rows, key=lambda r: r["created_at"], reverse=True)[:50]
 
 
-RESULT_KEYS = ("availability", "seo", "seo_error", "performance", "issues", "scores", "ai")
+RESULT_KEYS = ("availability", "seo", "seo_error", "performance", "site", "issues", "scores", "recommendations", "checks", "insights")
+
+SCORE_KEYS = ("overall", "performance", "seo", "mobile", "accessibility", "security", "coverage")
 
 
 class SupabaseRepository:
@@ -96,9 +98,8 @@ class SupabaseRepository:
                     **{k: m[k] for k in ("score", "lcp_ms", "cls", "inp_ms", "fcp_ms", "tbt_ms", "error")}}
                    for s, m in audit["performance"].items()]
         await self._call("POST", "performance_metrics", json=metrics)
-        if audit["ai"]["available"]:
-            await self._call("POST", "ai_recommendations",
-                             json={"audit_id": audit_id, "model": audit["ai"]["model"], "content": audit["ai"]})
+        scores = audit["scores"]
+        await self._call("POST", "audit_scores", json={"audit_id": audit_id, **{k: scores[k] for k in SCORE_KEYS}})
         # Last, so "completed" is only visible once everything is stored.
         await self.update(audit_id, {"status": audit["status"], "result": {k: audit.get(k) for k in RESULT_KEYS}})
 

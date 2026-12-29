@@ -17,6 +17,8 @@ async def download_report(audit_id: str, request: Request, user=Depends(current_
     audit = await owned_audit(audit_id, user)
     if audit["status"] != "completed":
         raise HTTPException(409, "The audit is not finished yet.")
+    if not audit.get("recommendations"):
+        raise HTTPException(409, "This audit was made with an older version. Run it again to get a report.")
     data = await run_in_threadpool(build_pdf, audit)
     if repo.persistent:
         try:

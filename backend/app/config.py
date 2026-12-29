@@ -14,8 +14,7 @@ def _env(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
-    openai_model: str = field(default_factory=lambda: _env("OPENAI_MODEL") or "gpt-6-luna")
+    insight_provider: str = field(default_factory=lambda: _env("INSIGHT_PROVIDER").lower())
     pagespeed_api_key: str = field(default_factory=lambda: _env("PAGESPEED_API_KEY"))
     supabase_url: str = field(default_factory=lambda: _env("SUPABASE_URL").rstrip("/"))
     supabase_anon_key: str = field(default_factory=lambda: _env("SUPABASE_ANON_KEY"))

@@ -1,21 +1,24 @@
 # BizAudit AI
 
-AI-powered website audit and business analysis platform: availability, SEO, Google PageSpeed (mobile and desktop),
-AI recommendations and PDF reports.
+Audits a web page and tells you what to fix first: SEO, speed, mobile, accessibility and security, with a PDF report.
 
-**Stack:** React, Vite, TypeScript, Tailwind, Framer Motion, React Three Fiber, Recharts, FastAPI, HTTPX,
-BeautifulSoup, ReportLab, Supabase, n8n.
+Every finding comes from a fixed rule and a measured fact. **No OpenAI key, AI service or paid subscription is needed.**
+
+**Stack:** React, Vite, TypeScript, Tailwind, Framer Motion, React Three Fiber, FastAPI, HTTPX, BeautifulSoup,
+Google PageSpeed Insights (Lighthouse), Supabase, ReportLab, n8n (optional).
 
 ```mermaid
 flowchart LR
-  U[Browser] --> F[React frontend on Vercel]
+  U[Browser] --> F[React on Vercel]
   F -->|REST| A[FastAPI on Render]
-  F -.sign in.-> S[(Supabase Auth and Postgres)]
-  A -->|SSRF-safe fetch| W[Audited website]
-  A --> P[PageSpeed Insights]
-  A --> O[OpenAI]
-  A -->|service key| S
-  A -.optional.-> N[n8n webhook]
+  A --> C[Scanners]
+  C -->|SSRF-safe fetch| W[Audited page]
+  C --> P[Google PageSpeed]
+  C -->|facts| R[Rule engine]
+  R -->|findings, scores, plan| A
+  A --> S[(Supabase)]
+  F -.sign in.-> S
+  A -.optional.-> N[n8n]
 ```
 
 ## Install on Windows (keeps project files off C:)
@@ -34,16 +37,26 @@ image location in its settings.
 
 | Variable | Purpose | Without it |
 |---|---|---|
-| `PAGESPEED_API_KEY` | Google Cloud key with PageSpeed Insights API enabled | Speed data shows as unavailable |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | AI recommendations | AI tab shows as unavailable |
+| `PAGESPEED_API_KEY` | Free Google key, see below | Speed and mobile scores show as unavailable |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Storage and sign-in | Audits are kept in memory, guest only |
 | `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET` | Notifications | Skipped |
+| `INSIGHT_PROVIDER` | Optional AI add-on, see [ARCHITECTURE](docs/ARCHITECTURE.md) | No AI is used |
 | `FRONTEND_ORIGIN` | Allowed CORS origin(s), comma separated | `http://localhost:5173` |
 
 `frontend/.env`: `VITE_API_BASE_URL`, plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for sign-in.
 
+## Google PageSpeed key (free)
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create or pick a project.
+2. Go to **APIs & Services > Library**, find **PageSpeed Insights API** and choose **Enable**.
+3. Go to **APIs & Services > Credentials > Create credentials > API key**.
+4. Edit the key and, under **API restrictions**, allow only the PageSpeed Insights API.
+5. Put it in `backend/.env` as `PAGESPEED_API_KEY=` and restart the backend. Never put it in the frontend.
+
+Google's current limits are shown under **APIs & Services > PageSpeed Insights API > Quotas**.
+
 ## Supabase
-Create a project, run `supabase/schema.sql` in the SQL editor, then copy the URL and keys into the env files.
+Create a project, run `supabase/schema.sql` in the SQL editor (or `supabase/migrations/002_rule_engine.sql` if you
+already ran version 1), then copy the URL and keys into the env files.
 
 ## n8n (optional)
 Import `n8n/bizaudit-workflow.json`, activate it, put its production webhook URL in `N8N_WEBHOOK_URL`, and add
@@ -57,8 +70,13 @@ verify the `X-BizAudit-Signature` header (HMAC-SHA256 of the raw body).
 4. Set `FRONTEND_ORIGIN` on Render to the Vercel URL and redeploy.
 5. Check `https://YOUR-API/api/health`, then run an audit from the Vercel site.
 
-## Before publishing
-Replace the GitHub link and contact email at the top of `frontend/src/components/Footer.tsx`, and review the
-privacy and terms text.
+## Test
+```powershell
+cd backend; .\.venv\Scripts\python.exe -m pytest -q
+cd ..\frontend; npm run build
+```
 
-See [docs/API.md](docs/API.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Before real customers use it
+Have the privacy and terms text in `frontend/src/pages/Legal.tsx` reviewed.
+
+See [docs/API.md](docs/API.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/SCORING.md](docs/SCORING.md).

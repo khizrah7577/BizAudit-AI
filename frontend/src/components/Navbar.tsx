@@ -3,23 +3,25 @@ import { Link } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import Logo from './Logo'
 
-const LINKS = [['Home', '/'], ['Features', '/#features'], ['How It Works', '/#how'], ['Pricing', '/#pricing'], ['About', '/#about']]
+const LINKS = [['What we check', '/#features'], ['How it works', '/#how'], ['Scoring', '/#scoring'], ['Pricing', '/#pricing']]
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
-  const links = LINKS.map(([label, to]) => <Link key={label} to={to} onClick={() => setOpen(false)} className="py-2 text-sm text-slate-300 hover:text-white">{label}</Link>)
+  const links = LINKS.map(([label, to]) => <Link key={label} to={to} onClick={() => setOpen(false)} className="py-2 text-sm font-medium text-muted transition-colors hover:text-ink">{label}</Link>)
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-ink/70 backdrop-blur-xl">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Logo />
-        <div className="hidden items-center gap-7 lg:flex">{links}</div>
-        <div className="flex items-center gap-2">
-          <Link to="/login" className="hidden px-3 text-sm sm:block">Login</Link>
-          <Link to="/dashboard/new" className="btn-primary !py-2">Get Started</Link>
-          <button className="p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>{open ? <X size={20} /> : <Menu size={20} />}</button>
+    <header className="sticky top-0 z-40 px-3 pt-3">
+      <nav aria-label="Main" className="glass mx-auto max-w-6xl rounded-[1.6rem] px-4 py-2.5 sm:px-5">
+        <div className="flex items-center justify-between gap-3">
+          <Logo />
+          <div className="hidden items-center gap-8 lg:flex">{links}</div>
+          <div className="flex items-center gap-1">
+            <Link to="/login" className="hidden px-4 py-2 text-sm font-medium sm:block">Sign in</Link>
+            <Link to="/dashboard/new" className="btn-primary hidden !px-5 !py-2.5 sm:inline-flex">New audit</Link>
+            <button className="p-2.5 lg:hidden" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X size={22} /> : <Menu size={22} />}</button>
+          </div>
         </div>
+        {open && <div className="mt-2 flex flex-col border-t border-line py-2 lg:hidden">{links}<Link to="/login" className="py-2 text-sm font-medium sm:hidden">Sign in</Link><Link to="/dashboard/new" className="btn-primary mt-2 sm:hidden">New audit</Link></div>}
       </nav>
-      {open && <div className="flex flex-col border-t border-white/10 px-4 py-2 lg:hidden">{links}<Link to="/login" className="py-2 text-sm" onClick={() => setOpen(false)}>Login</Link></div>}
     </header>
   )
 }

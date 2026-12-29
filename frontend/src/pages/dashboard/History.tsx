@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download } from 'lucide-react'
-import { Empty, ErrorState, Loading } from '../../components/ui'
+import { Empty, ErrorState, Loading, PageTitle, Ring } from '../../components/ui'
 import { downloadPdf, listAudits } from '../../lib/api'
 import { useAsync } from '../../lib/useAsync'
 
@@ -14,25 +14,21 @@ export default function History({ reportsOnly = false }: { reportsOnly?: boolean
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl">{reportsOnly ? 'Reports' : 'Audit History'}</h1>
-      {failure && <p role="alert" className="mb-3 text-sm text-rose-400">{failure}</p>}
+      <PageTitle title={reportsOnly ? 'Reports' : 'Audit history'} />
+      {failure && <p role="alert" className="mb-3 text-sm font-medium text-[#a8323f]">{failure}</p>}
       {!rows.length ? <Empty text={reportsOnly ? 'Finished audits can be downloaded here.' : 'No audits yet.'} /> : (
-        <div className="glass overflow-x-auto">
-          <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500"><tr>{['Website', 'Date', 'Status', 'Issues', ''].map((h, i) => <th key={i} className="px-4 py-3">{h}</th>)}</tr></thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.id} className="border-t border-white/5">
-                  <td className="max-w-[240px] truncate px-4 py-3"><Link className="text-cyanx" to={`/dashboard/audits/${a.id}`}>{a.url}</Link></td>
-                  <td className="px-4 py-3">{new Date(a.created_at).toLocaleDateString()}</td>
-                  <td className="px-4 py-3 capitalize">{a.status}</td>
-                  <td className="px-4 py-3">{a.issues?.length ?? '—'}</td>
-                  <td className="px-4 py-3">{a.status === 'completed' && <button aria-label={`Download PDF for ${a.url}`} onClick={() => { setFailure(null); downloadPdf(a.id).catch((e: Error) => setFailure(e.message)) }}><Download size={16} /></button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {rows.map((a) => (
+            <li key={a.id} className="card relative flex min-w-0 items-center gap-4 p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
+              <Ring label="Overall score" score={a.scores?.overall} size={64} />
+              <div className="min-w-0 flex-1">
+                <Link className="block truncate font-semibold after:absolute after:inset-0 after:rounded-pin" to={`/dashboard/audits/${a.id}`}>{a.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</Link>
+                <p className="mt-0.5 text-sm text-muted">{new Date(a.created_at).toLocaleDateString([], { dateStyle: 'medium' })}, {a.status === 'completed' ? `${a.issues?.length ?? 0} ${a.issues?.length === 1 ? 'issue' : 'issues'}` : a.status}</p>
+              </div>
+              {a.status === 'completed' && <button className="relative z-10 rounded-full p-3 text-muted transition-colors hover:bg-lavender hover:text-ink" aria-label={`Download PDF for ${a.url}`} onClick={() => { setFailure(null); downloadPdf(a.id).catch((e: Error) => setFailure(e.message)) }}><Download size={18} /></button>}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

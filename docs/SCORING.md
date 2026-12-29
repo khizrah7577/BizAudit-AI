@@ -1,0 +1,48 @@
+# Scoring
+
+The code is `backend/app/rules/scoring.py`. The rules are in the other files in `backend/app/rules/`.
+
+## Category scores
+
+| Category | Weight in overall score | Where it comes from |
+|---|---|---|
+| Performance | 30% | Google Lighthouse mobile performance score, unchanged |
+| SEO | 25% | BizAudit rules |
+| Mobile | 15% | BizAudit rules, some of which use Lighthouse data |
+| Accessibility | 15% | Google Lighthouse score; BizAudit rules when Lighthouse is unavailable |
+| Security | 15% | BizAudit rules |
+
+Availability is not scored. If a site is offline there are no scores at all.
+
+## How rules become a score
+
+Each rule has a weight set by its priority: Critical 10, High 6, Medium 3, Low 1.
+
+`score = 100 × weight earned ÷ weight evaluated`
+
+- A passed rule earns its full weight. A failed rule earns nothing, or part of it when the problem is partial (for example 2 of 10 images without alt text).
+- A rule that makes no sense for the page (alt text on a page without images) is ignored.
+- A rule whose data could not be collected is not counted against the site. If less than half of a category's weight could be evaluated, that category has no score.
+- A critical failure, such as `noindex` or no HTTPS, limits its category to 40.
+
+Example: High passed (6), Medium failed (3), Low passed (1) gives 7 ÷ 10 = 70.
+
+## Overall score
+
+The weighted average of the available categories. `coverage` says how much of the weight was available. Below 50% there is no overall score. Without a Google key, coverage is 55%, because performance and mobile are missing.
+
+Grades: 90+ Excellent, 75+ Good, 50+ Needs work, below 50 Poor.
+
+## Priority and speed limits
+
+A rule has a default priority and can raise or lower it from the evidence. Speed rules use Google's published limits:
+
+| Metric | Good | Poor |
+|---|---|---|
+| Largest Contentful Paint | 2.5 s | 4 s |
+| Cumulative Layout Shift | 0.1 | 0.25 |
+| Interaction to Next Paint (real visitors only) | 200 ms | 500 ms |
+| First Contentful Paint | 1.8 s | 3 s |
+| Total Blocking Time | 200 ms | 600 ms |
+
+Limits such as title length or word count are common guidelines, not search engine rules.

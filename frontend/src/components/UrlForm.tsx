@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Loader2, Search } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { startAudit } from '../lib/api'
 
 export function validateUrl(raw: string): string | null {
@@ -36,13 +36,11 @@ export default function UrlForm() {
 
   return (
     <form onSubmit={submit} noValidate className="w-full max-w-xl">
-      <div className="glass flex flex-col gap-2 p-2 sm:flex-row">
-        <input className="input border-transparent" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourwebsite.com" aria-label="Website URL" inputMode="url" autoComplete="url" />
-        <button className="btn-primary shrink-0" disabled={busy}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Analyze Website
-        </button>
+      <div className="glass flex flex-col gap-2 rounded-[1.9rem] p-2 sm:flex-row">
+        <input className="min-w-0 flex-1 rounded-full bg-transparent px-5 py-3.5 text-base placeholder:text-muted/80" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourwebsite.com" aria-label="Website address" aria-invalid={!!error} aria-describedby={error ? 'url-error' : undefined} inputMode="url" autoComplete="url" autoCapitalize="none" spellCheck={false} />
+        <button className="btn-primary !px-7 !py-3.5" disabled={busy}>{busy && <Loader2 size={16} className="animate-spin" />}{busy ? 'Starting' : 'Audit my site'}</button>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-rose-400">{error}</p>}
+      {error && <p id="url-error" role="alert" className="ml-5 mt-3 text-sm font-medium text-[#a8323f]">{error}</p>}
     </form>
   )
 }

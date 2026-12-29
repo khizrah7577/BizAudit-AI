@@ -1,14 +1,17 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Legal from './pages/Legal'
-import DashboardLayout from './pages/dashboard/Layout'
-import Overview from './pages/dashboard/Overview'
-import NewAudit from './pages/dashboard/NewAudit'
-import History from './pages/dashboard/History'
-import AuditResult from './pages/dashboard/AuditResult'
-import { Help, Settings } from './pages/dashboard/Support'
+import { Loading } from './components/ui'
+
+const DashboardLayout = lazy(() => import('./pages/dashboard/Layout'))
+const Overview = lazy(() => import('./pages/dashboard/Overview'))
+const NewAudit = lazy(() => import('./pages/dashboard/NewAudit'))
+const History = lazy(() => import('./pages/dashboard/History'))
+const AuditResult = lazy(() => import('./pages/dashboard/AuditResult'))
+const Settings = lazy(() => import('./pages/dashboard/Support').then((m) => ({ default: m.Settings })))
+const Help = lazy(() => import('./pages/dashboard/Support').then((m) => ({ default: m.Help })))
 
 export default function App() {
   const { pathname, hash } = useLocation()
@@ -18,6 +21,7 @@ export default function App() {
   }, [pathname, hash])
 
   return (
+    <Suspense fallback={<div className="wash min-h-screen p-6"><Loading /></div>}>
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
@@ -32,7 +36,8 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="help" element={<Help />} />
       </Route>
-      <Route path="*" element={<main className="grid min-h-screen place-items-center text-center"><div><h1 className="text-3xl">Page not found</h1><Link className="btn-primary mt-6" to="/">Go home</Link></div></main>} />
+      <Route path="*" element={<main className="wash grid min-h-screen place-items-center text-center"><div><h1 className="text-5xl">Page not found</h1><Link className="btn-primary mt-6" to="/">Go home</Link></div></main>} />
     </Routes>
+    </Suspense>
   )
 }
