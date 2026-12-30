@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.api import audit as audit_api
 from app.main import app
-from app.scanners import pagespeed, site
+from app.scanners import lab, links, pagespeed, site, tls
 from app.security.ssrf import FetchError, FetchResult
 from app.services import audit_runner
 from tests.test_rules import HTML
@@ -25,12 +25,14 @@ def client(monkeypatch):
     async def resolve(host, port):
         return "93.184.216.34"
 
-    async def no_speed(url, key):
-        return {k: pagespeed.unavailable("no key") for k in ("mobile", "desktop")}
+    async def no_certificate(url):
+        return None
     monkeypatch.setattr(audit_runner, "safe_fetch", fetch)
     monkeypatch.setattr(site, "safe_fetch", fetch)
     monkeypatch.setattr(audit_api, "resolve_public", resolve)
-    monkeypatch.setattr(audit_runner.pagespeed, "run_both", no_speed)
+    monkeypatch.setattr(links, "safe_fetch", fetch)
+    monkeypatch.setattr(tls, "inspect", no_certificate)
+    monkeypatch.setattr(audit_api.repo, "items", {})
     monkeypatch.setattr(audit_api.scan_limiter, "allow", lambda key: True)
     return TestClient(app)
 
@@ -65,10 +67,12 @@ def test_bad_requests(client):
     assert client.get("/api/audits").status_code == 401
 
 
-def test_no_paid_ai_dependency():
+def test_ai_is_optional_and_not_a_dependency():
     root = pathlib.Path(__file__).parents[1]
-    text = "".join(p.read_text(encoding="utf-8") for p in [*root.glob("app/**/*.py"), root / "requirements.txt"]).lower()
-    assert "openai" not in text
+    assert "openai" not in (root / "requirements.txt").read_text(encoding="utf-8").lower()
+    for path in root.glob("app/**/*.py"):
+        if path.parent.name != "insights" and path.name != "config.py":
+            assert "openai" not in path.read_text(encoding="utf-8").lower(), path
 
 
 def test_pagespeed_reports_refusals(monkeypatch):

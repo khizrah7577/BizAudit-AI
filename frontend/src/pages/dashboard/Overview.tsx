@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { Badge, Empty, ErrorState, Loading, PageTitle, Ring, ScoreCard } from '../../components/ui'
+import { ListChecks } from 'lucide-react'
+import { Badge, Empty, ErrorState, Loading, PageTitle, Ring } from '../../components/ui'
 import { listAudits } from '../../lib/api'
+import Clay from '../../components/Clay'
+import { CARDS, type CardKey } from '../../lib/cards'
 import { useAsync } from '../../lib/useAsync'
 import type { Audit, Priority } from '../../lib/types'
-import { SCORE_LABELS } from './scores'
 
 const TONES: Record<Priority, string> = { Critical: 'bg-[#e58791]', High: 'bg-[#f3a878]', Medium: 'bg-[#ecc85f]', Low: 'bg-[#93bdea]' }
 
@@ -49,7 +51,11 @@ export default function Overview() {
           <Link to={`/dashboard/audits/${latest.id}`} className="btn-primary">See full results</Link>
         </div>
       </section>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{SCORE_LABELS.map(([k, label]) => <ScoreCard key={k} label={label} score={scores[k]} note={scores.sources[k]} />)}</div>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{CARDS.filter((c) => c.key !== 'health').map((c) => (
+        <li key={c.key}><Link to={`/dashboard/audits/${latest.id}?view=${c.key}`} className={`flex h-full items-center gap-3.5 rounded-pin border border-white/70 bg-gradient-to-br ${c.tone} p-4 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift`}><Clay name={c.key} color={c.solid} size={46} /><span className="min-w-0 flex-1 text-[.95rem] font-semibold leading-tight">{c.name}</span><span className="text-2xl font-bold tabular-nums">{scores[c.key as Exclude<CardKey, 'health'>] ?? '–'}</span></Link></li>
+      ))}
+        <li><Link to={`/dashboard/audits/${latest.id}?view=plan`} className="flex h-full items-center gap-3.5 rounded-pin bg-ink p-4 text-white shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift"><span className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-2xl bg-white/15"><ListChecks size={24} aria-hidden="true" /></span><span className="min-w-0 flex-1 text-[.95rem] font-semibold leading-tight">Action plan</span><span className="text-2xl font-bold tabular-nums">{latest.issues?.length ?? 0}</span></Link></li>
+      </ul>
       <div className="grid gap-5 lg:grid-cols-2">
         <Priorities audit={latest} />
         <div className="card p-6"><h2 className="mb-4 text-xl">Do these next</h2>{next.length ? <ul className="divide-y divide-line">{next.map((i) => <li key={i.key} className="flex items-center justify-between gap-3 py-3"><span>{i.title}</span><Badge priority={i.priority} /></li>)}</ul> : <p className="text-muted">Nothing to fix from the checks that ran.</p>}</div>

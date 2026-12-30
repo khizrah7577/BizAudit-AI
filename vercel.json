@@ -38,6 +38,25 @@
         "**/*.py": {
           "maxDuration": 300
         }
+      },
+      "bindings": [
+        {
+          "type": "service",
+          "service": "lab",
+          "format": "url",
+          "env": "LAB_URL"
+        }
+      ]
+    },
+    "lab": {
+      "root": "lab/",
+      "framework": "express",
+      "entrypoint": "server.js",
+      "functions": {
+        "server.js": {
+          "maxDuration": 300,
+          "includeFiles": "{lab/,}{*.js,node_modules/**}"
+        }
       }
     }
   },

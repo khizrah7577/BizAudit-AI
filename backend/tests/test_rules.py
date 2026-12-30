@@ -63,7 +63,7 @@ def test_missing_speed_data_is_never_estimated():
     report = evaluate(facts())
     s = report["scores"]
     assert s["performance"] is None and s["mobile"] is None
-    assert s["coverage"] == 55 and s["overall"] is not None
+    assert s["coverage"] == 50 and s["overall"] is not None
     assert not any(i["category"] == "performance" for i in report["issues"])
     assert not any(i["category"] == "performance" for i in report["recommendations"]["strengths"])
     assert "left out" in report["recommendations"]["summary"]
@@ -96,9 +96,9 @@ def test_category_score_arithmetic():
 def test_overall_uses_documented_weights():
     assert sum(scoring.OVERALL_WEIGHTS.values()) == 100
     s = evaluate(facts(mobile=lighthouse(score=0.8, a11y=0.9, **{"target-size": {"score": 1}}), desktop=lighthouse(score=0.95)))["scores"]
-    assert (s["performance"], s["accessibility"], s["coverage"]) == (80, 90, 100)
+    assert (s["performance"], s["accessibility"], s["coverage"]) == (80, 90, 90)
     assert s["sources"]["accessibility"] == "Google Lighthouse"
-    assert s["overall"] == round(sum(s[k] * w for k, w in scoring.OVERALL_WEIGHTS.items()) / 100)
+    assert s["overall"] == round(sum(s[k] * w for k, w in scoring.OVERALL_WEIGHTS.items() if s[k] is not None) / 90)
     assert [scoring.grade(x) for x in (90, 75, 50, 49, None)] == ["Excellent", "Good", "Needs work", "Poor", None]
 
 

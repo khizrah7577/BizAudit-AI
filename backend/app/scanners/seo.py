@@ -55,6 +55,9 @@ def analyze_html(html: bytes | str, base_url: str, headers: dict | None = None) 
                     if {"stylesheet", "icon", "preload"} & {r.lower() for r in t["rel"]}]
         insecure = sum(1 for u in sources if u and u.strip().lower().startswith("http://"))
 
+    script_hosts = {(urlsplit(urljoin(base_url, s["src"])).hostname or "").removeprefix("www.")
+                    for s in soup.find_all("script", src=True) if not s["src"].startswith("data:")} - {host, ""}
+
     structured = bool(soup.find("script", type="application/ld+json") or soup.find(attrs={"itemscope": True}))
     lang = _clean(soup.html.get("lang"), 40) if soup.html else ""
 
@@ -99,4 +102,5 @@ def analyze_html(html: bytes | str, base_url: str, headers: dict | None = None) 
         "links_unnamed": links_unnamed,
         "insecure_resources": insecure,
         "responsive_signals": responsive,
+        "script_hosts": sorted(script_hosts)[:30],
     }

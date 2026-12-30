@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { FileText, HelpCircle, History, LayoutDashboard, Menu, Plus, Settings, X } from 'lucide-react'
+import { ArrowLeftRight, FileText, HelpCircle, History, LayoutDashboard, Menu, Plus, Settings, X } from 'lucide-react'
 import Logo from '../../components/Logo'
 
 const ITEMS = [
-  ['/dashboard', 'Overview', LayoutDashboard], ['/dashboard/history', 'Audit history', History], ['/dashboard/reports', 'Reports', FileText],
+  ['/dashboard', 'Overview', LayoutDashboard], ['/dashboard/history', 'Audit history', History], ['/dashboard/compare', 'Compare', ArrowLeftRight], ['/dashboard/reports', 'Reports', FileText],
   ['/dashboard/settings', 'Settings', Settings], ['/dashboard/help', 'Help', HelpCircle],
 ] as const
 
@@ -25,7 +25,7 @@ export default function DashboardLayout() {
           ))}
         </nav>
       </aside>
-      <main className="min-w-0 flex-1 px-1 py-7 sm:px-6"><div className="mx-auto max-w-5xl"><Outlet /></div></main>
+      <main className="min-w-0 flex-1 px-1 py-7 sm:px-6"><div className="mx-auto max-w-[84rem]"><Outlet /></div></main>
     </div>
   )
 }

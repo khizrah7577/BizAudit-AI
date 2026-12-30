@@ -18,6 +18,7 @@ H2 = ParagraphStyle("h2", parent=BODY, fontName="Times-Bold", fontSize=16, leadi
 H3 = ParagraphStyle("h3", parent=BODY, fontName="Helvetica-Bold", fontSize=10.5)
 BIG = ParagraphStyle("big", parent=BODY, fontName="Times-Bold", fontSize=22, leading=26, alignment=1)
 CENTER = ParagraphStyle("center", parent=SMALL, alignment=1)
+CENTER_TINY = ParagraphStyle("center-tiny", parent=CENTER, fontSize=7.5)
 
 
 def _p(text, style=BODY):
@@ -37,9 +38,9 @@ def _table(rows, widths):
 
 
 def _score_strip(scores):
-    names = ("overall", "performance", "seo", "mobile", "accessibility", "security")
+    names = ("overall", "performance", "seo", "mobile", "accessibility", "security", "business", "content")
     t = Table([[_p("–" if scores.get(n) is None else scores[n], BIG) for n in names],
-               [_p("SEO" if n == "seo" else n.capitalize(), CENTER) for n in names]], colWidths=[WIDTH / 6] * 6)
+               [_p({"seo": "SEO", "accessibility": "Access"}.get(n, n.capitalize()), CENTER_TINY) for n in names]], colWidths=[WIDTH / 8] * 8)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), CREAM), ("BACKGROUND", (0, 0), (0, -1), LAVENDER),
                            ("TOPPADDING", (0, 0), (-1, 0), 12), ("BOTTOMPADDING", (0, 1), (-1, 1), 12)]))
     return t
@@ -51,6 +52,16 @@ def _issue(i):
                               ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     return KeepTogether([head, _p(i["description"]), _p("Why it matters: " + i["why_it_matters"], SMALL),
                          _p("How to fix it: " + i["solution"]), Spacer(1, 12)])
+
+
+def _checks(audit):
+    """How many checks passed in each category."""
+    rows = []
+    for name in ("availability", "performance", "seo", "mobile", "accessibility", "security", "business", "content"):
+        states = [r["status"] for r in audit.get("results") or [] if r["category"] == name]
+        if states:
+            rows.append(["SEO" if name == "seo" else name.capitalize(), states.count("passed"), states.count("failed"), states.count("no_data")])
+    return rows
 
 
 def _footer(canvas, doc):
@@ -69,6 +80,14 @@ def build_pdf(audit: dict) -> bytes:
     if s["coverage"] < 100:
         story.append(_p(f"The overall score covers {s['coverage']}% of the scoring weight. A dash means the data was not available.", SMALL))
 
+    if audit.get("reused_from"):
+        story.append(_p(f"Measured {str(audit['reused_from'])[:16].replace('T', ' ')} UTC.", SMALL))
+    notes = audit.get("insights")
+    if notes:
+        story += [_p("AI notes", H2), _p(notes["text"])]
+        story += [_p(f"• {x}") for x in [*notes.get("business_insights", []), *notes.get("recommendations", [])]]
+        story.append(_p("Written by an AI model. It does not affect the scores.", SMALL))
+
     if plan["phases"]:
         story.append(_p("Action plan", H2))
         for phase in plan["phases"]:
@@ -79,17 +98,27 @@ def build_pdf(audit: dict) -> bytes:
     story += [_p("Measurements", H2),
               _table([["Availability", "Result"], ["Online", "Yes" if a["available"] else "No"], ["HTTP status", _fmt(a["status_code"])],
                       ["Response time", _fmt(a["response_time_ms"], " ms")]], [WIDTH / 2] * 2), Spacer(1, 12)]
+    rows = _checks(audit)
+    if rows:
+        story += [_table([["Checks", "Passed", "To fix", "Not measured"], *rows], [WIDTH / 2, WIDTH / 6, WIDTH / 6, WIDTH / 6]), Spacer(1, 12)]
     if perf["mobile"]["available"] or perf["desktop"]["available"]:
-        story.append(_table([["Google Lighthouse", "Mobile", "Desktop"]] + [
-                  [name, _fmt(perf["mobile"][key], unit), _fmt(perf["desktop"][key], unit)]
+        story.append(_table([["Phone and computer compared", "Mobile", "Desktop"]] + [
+                  [name, *("Field data unavailable" if key == "inp_ms" and perf[s].get(key) is None else
+                          _fmt(None if (v := perf[s].get(key)) is None else round(v, 3) if key == "cls" else round(v), unit) for s in ("mobile", "desktop"))]
                   for name, key, unit in (("Performance score", "score", ""), ("Largest Contentful Paint", "lcp_ms", " ms"),
                                           ("Cumulative Layout Shift", "cls", ""), ("Interaction to Next Paint (real visitors)", "inp_ms", " ms"),
-                                          ("First Contentful Paint", "fcp_ms", " ms"), ("Total Blocking Time", "tbt_ms", " ms"))],
+                                          ("First Contentful Paint", "fcp_ms", " ms"), ("Total Blocking Time", "tbt_ms", " ms"),
+                                          ("Speed Index", "speed_index_ms", " ms"), ("Accessibility score", "accessibility_score", ""),
+                                          ("Best practices score", "best_practices_score", ""), ("SEO score", "seo_score", ""))],
                      [WIDTH / 2, WIDTH / 4, WIDTH / 4]))
     story += [_p(f"{k.capitalize()}: {perf[k]['error']}", SMALL) for k in ("mobile", "desktop") if perf[k]["error"]]
+    story += [_p(f"{k.capitalize()}: {perf[k]['note']}", SMALL) for k in ("mobile", "desktop") if perf[k].get("note")]
 
     story.append(_p(f"Findings ({len(audit['issues'])})", H2))
     story += [_issue(i) for i in audit["issues"]] or [_p("None of the checks that ran found a problem.")]
+    broken = (audit.get("links") or {}).get("broken")
+    if broken:
+        story += [_p("Broken links", H2), _table([["Address", "Result"]] + [[b["url"], b["status"] or b["reason"]] for b in broken], [WIDTH - 130, 130])]
     if plan["strengths"]:
         story += [_p("What already works", H2), _p(", ".join(x["title"] for x in plan["strengths"]) + ".")]
 

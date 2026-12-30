@@ -1,10 +1,12 @@
-"""Optional extension point for an AI provider. Nothing is registered, and no audit feature depends on it.
+"""Optional AI commentary. No audit feature or score depends on it.
 
-To add one later (for example Ollama), write a class with a `name` and an async `generate(audit)` that
-returns text, then add it to PROVIDERS and set INSIGHT_PROVIDER. See docs/ARCHITECTURE.md.
+OpenAI is used when OPENAI_API_KEY is set. To add another service, write a class with a `name` and an async
+`generate(audit)` that returns {"text": …}, add it to PROVIDERS and set INSIGHT_PROVIDER. See docs/ARCHITECTURE.md.
 """
 import logging
 from typing import Protocol
+
+from .openai import OpenAIProvider
 
 log = logging.getLogger("bizaudit.insights")
 
@@ -12,10 +14,10 @@ log = logging.getLogger("bizaudit.insights")
 class InsightProvider(Protocol):
     name: str
 
-    async def generate(self, audit: dict) -> str: ...
+    async def generate(self, audit: dict) -> dict: ...
 
 
-PROVIDERS: dict[str, type] = {}
+PROVIDERS: dict[str, type] = {"openai": OpenAIProvider}
 
 
 def get_provider(name: str) -> InsightProvider | None:
@@ -25,10 +27,10 @@ def get_provider(name: str) -> InsightProvider | None:
 async def add_insights(audit: dict, name: str) -> dict | None:
     """Extra commentary, or None. A failing provider never affects the audit."""
     provider = get_provider(name)
-    if provider is None:
+    if provider is None or not (audit.get("availability") or {}).get("available"):
         return None
     try:
-        return {"provider": provider.name, "text": await provider.generate(audit)}
-    except Exception:
-        log.exception("Insight provider %s failed", name)
+        return {"provider": provider.name, **await provider.generate(audit)}
+    except Exception as exc:
+        log.warning("Insight provider %s failed: %s", name, type(exc).__name__ if not isinstance(exc, RuntimeError) else exc)
         return None

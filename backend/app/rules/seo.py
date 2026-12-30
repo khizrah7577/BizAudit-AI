@@ -99,7 +99,8 @@ def internal_links(s):
            why="Search engines and answer engines have little to work with. Pages drawn only by JavaScript often look empty to them.",
            fix="Add useful copy, or render the page on the server so the text is in the HTML.", effort="Involved")
 def thin_content(s):
-    return PASSED if s["word_count"] >= 150 else failed(f"About {s['word_count']} words were found in the HTML.")
+    n = s.get("html_word_count", s["word_count"])
+    return PASSED if n >= 150 else failed(f"About {n} words were found in the HTML.")
 
 
 @html_rule("no-structured-data", "seo", "No structured data", ok="Structured data is present", priority="Low",
@@ -122,3 +123,31 @@ rule("no-robots-txt", "seo", "Missing robots.txt", ok="robots.txt is available",
 rule("no-sitemap", "seo", "No XML sitemap found", ok="XML sitemap is available", priority="Medium",
      why="A sitemap helps search engines find every page, especially on new or large sites.",
      fix="Generate a sitemap, publish it at /sitemap.xml and list it in robots.txt.")(_site_file("sitemap_xml"))
+
+
+@rule("broken-links", "seo", "Broken links", ok="No broken links found", priority="High",
+      why="A dead link stops visitors in their tracks and wastes the time search engines spend on your site.",
+      fix="Correct or remove each broken link, and redirect moved pages to their new address.")
+def broken_links(f: Facts):
+    if f.links is None:
+        return NO_DATA
+    if not f.links["checked"]:
+        return NOT_APPLICABLE
+    broken = f.links["broken"]
+    if not broken:
+        return PASSED
+    return failed(f"{len(broken)} of {f.links['checked']} links checked are broken, for example {broken[0]['url']}.",
+                  "High" if any(b["internal"] for b in broken) else "Medium", 1 - len(broken) / f.links["checked"])
+
+
+@rule("heading-order", "seo", "Heading levels are skipped", ok="Headings are in order", priority="Low",
+      why="Headings work like a table of contents. Gaps make the structure harder to follow, also for screen readers.",
+      fix="Go down one level at a time: H1, then H2, then H3. Use CSS, not heading levels, to change text size.")
+def heading_order(f: Facts):
+    if f.content is None:
+        return NO_DATA
+    levels = [h["level"] for h in f.content["outline"]]
+    if len(levels) < 2:
+        return NOT_APPLICABLE
+    skip = next(((a, b) for a, b in zip(levels, levels[1:]) if b > a + 1), None)
+    return failed(f"An H{skip[0]} is followed directly by an H{skip[1]}.") if skip else PASSED

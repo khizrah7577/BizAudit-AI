@@ -1,4 +1,4 @@
-from .base import NOT_APPLICABLE, PASSED, failed
+from .base import NO_DATA, NOT_APPLICABLE, PASSED, Facts, failed, rule
 from .seo import html_rule
 
 
@@ -40,3 +40,30 @@ def link_names(s):
         return NOT_APPLICABLE
     n = s["links_unnamed"]
     return failed(f"{n} links have no text or label.", credit=1 - n / s["links_total"]) if n else PASSED
+
+
+# Problems that already have a finding of their own.
+COVERED = {"image-alt", "html-has-lang", "label", "link-name", "target-size"}
+
+
+def _axe(impacts):
+    def check(f: Facts):
+        axe = (f.lab or {}).get("axe")
+        if not axe:
+            return NO_DATA
+        found = [v for v in axe["violations"] if v["impact"] in impacts and v["id"] not in COVERED]
+        if not found:
+            return PASSED
+        listed = "; ".join(f"{v['help']} ({v['count']} {'place' if v['count'] == 1 else 'places'})" for v in found[:3])
+        return failed(f"axe-core found: {listed}{f'; and {len(found) - 3} more' if len(found) > 3 else ''}.")
+    return check
+
+
+_WHY = "These barriers can make parts of the page unusable for people who use a keyboard or a screen reader."
+_FIX = "Open the axe-core list in the Accessibility report. It names the first affected element for each problem."
+rule("axe-critical", "accessibility", "Critical accessibility barriers", ok="No critical barriers found by axe-core", priority="High",
+     why=_WHY, fix=_FIX, effort="Moderate")(_axe({"critical"}))
+rule("axe-serious", "accessibility", "Serious accessibility problems", ok="No serious problems found by axe-core", priority="Medium",
+     why=_WHY, fix=_FIX, effort="Moderate")(_axe({"serious"}))
+rule("axe-moderate", "accessibility", "Smaller accessibility problems", ok="No smaller problems found by axe-core", priority="Low",
+     why="They make the page harder to use, even if it still works.", fix=_FIX)(_axe({"moderate", "minor"}))
