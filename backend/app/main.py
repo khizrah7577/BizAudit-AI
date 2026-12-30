@@ -11,7 +11,7 @@ from .insights.provider import get_provider
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-app = FastAPI(title="BizAudit AI API", version="2.0.0")
+app = FastAPI(title="BizAudit AI API", version="3.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_methods=["GET", "POST"],
                    allow_headers=["Authorization", "Content-Type"])
 
@@ -31,7 +31,7 @@ async def limit_body(request: Request, call_next):
 @app.get("/api/health")
 async def health():
     return {"status": "ok",
-            "features": {"pagespeed": bool(settings.pagespeed_api_key), "rules": True,
+            "features": {"lab": bool(settings.lab_url), "pagespeed": bool(settings.pagespeed_api_key), "rules": True,
                          "database": repo.persistent, "auth": settings.auth_enabled,
                          "n8n": bool(settings.n8n_webhook_url),
                          "insights": get_provider(settings.insight_provider) is not None}}

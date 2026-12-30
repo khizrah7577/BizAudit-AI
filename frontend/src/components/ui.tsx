@@ -20,21 +20,12 @@ function Count({ to }: { to: number }) {
 export function Ring({ label, score, size = 72, stroke = 3.4 }: { label: string; score: number | null | undefined; size?: number; stroke?: number }) {
   const known = typeof score === 'number'
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${known ? `${score} out of 100` : 'unavailable'}`}>
+    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${known ? `${score} out of 100` : 'not measured'}`}>
       <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
         <circle cx="18" cy="18" r="15.5" fill="none" stroke="#efe6da" strokeWidth={stroke} strokeDasharray={known ? undefined : '1.5 3'} />
         {known && score > 0 && <motion.circle cx="18" cy="18" r="15.5" fill="none" stroke={scoreColor(score)} strokeWidth={stroke} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: score / 100 }} transition={{ duration: 0.9, ease: 'easeOut' }} />}
       </svg>
       <span aria-hidden="true" className="absolute inset-0 grid place-items-center font-bold tabular-nums" style={{ fontSize: size * 0.3 }}>{known ? <Count to={score} /> : '–'}</span>
-    </div>
-  )
-}
-
-export function ScoreCard({ label, score, note }: { label: string; score: number | null | undefined; note?: string }) {
-  return (
-    <div className="card flex items-center gap-4 p-5 lg:flex-col lg:items-start">
-      <Ring label={label} score={score} />
-      <div className="min-w-0"><p className="font-semibold">{label}</p><p className="text-sm text-muted">{typeof score === 'number' ? note : 'Unavailable'}</p></div>
     </div>
   )
 }

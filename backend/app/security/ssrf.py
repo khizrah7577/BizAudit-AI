@@ -45,6 +45,7 @@ class FetchResult:
     response_time_ms: int
     redirects: list = field(default_factory=list)
     truncated: bool = False
+    cookies: list = field(default_factory=list)  # raw Set-Cookie values; never stored
 
 
 def normalize_url(raw: str) -> str:
@@ -174,16 +175,25 @@ async def _fetch(url: str, client, max_bytes: int) -> FetchResult:
                 continue
             body, truncated = await _read_limited(response, max_bytes)
             headers = {k.lower(): v for k, v in response.headers.items()}
-            return FetchResult(requested, current, response.status_code, headers, body, elapsed, redirects, truncated)
+            return FetchResult(requested, current, response.status_code, headers, body, elapsed, redirects, truncated,
+                               response.headers.get_list("set-cookie"))
         finally:
             await response.aclose()
 
 
-async def safe_fetch(url: str, max_bytes: int = MAX_BYTES, timeout: float = TOTAL_TIMEOUT) -> FetchResult:
+def session() -> httpx.AsyncClient:
+    """A client to share between several safe_fetch calls."""
+    # trust_env=False: never route through environment proxies, which would bypass IP pinning.
+    return httpx.AsyncClient(follow_redirects=False, trust_env=False, timeout=10.0)
+
+
+async def safe_fetch(url: str, max_bytes: int = MAX_BYTES, timeout: float = TOTAL_TIMEOUT,
+                     client: httpx.AsyncClient | None = None) -> FetchResult:
     try:
-        # trust_env=False: never route through environment proxies, which would bypass IP pinning.
-        async with httpx.AsyncClient(follow_redirects=False, trust_env=False, timeout=10.0) as client:
+        if client:
             return await asyncio.wait_for(_fetch(url, client, max_bytes), timeout)
+        async with session() as own:
+            return await asyncio.wait_for(_fetch(url, own, max_bytes), timeout)
     except asyncio.TimeoutError:
         raise FetchError("The website took too long to respond.")
     except httpx.TimeoutException:

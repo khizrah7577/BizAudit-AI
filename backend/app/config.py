@@ -14,7 +14,12 @@ def _env(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    insight_provider: str = field(default_factory=lambda: _env("INSIGHT_PROVIDER").lower())
+    openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
+    openai_model: str = field(default_factory=lambda: _env("OPENAI_MODEL") or "gpt-6-luna")
+    # Follows the key unless it is set; "none" switches AI notes off even with a key.
+    insight_provider: str = field(default_factory=lambda: _env("INSIGHT_PROVIDER").lower() or ("openai" if _env("OPENAI_API_KEY") else ""))
+    # The browser service in /lab. Vercel fills this in through the binding in vercel.json.
+    lab_url: str = field(default_factory=lambda: _env("LAB_URL"))
     pagespeed_api_key: str = field(default_factory=lambda: _env("PAGESPEED_API_KEY"))
     supabase_url: str = field(default_factory=lambda: _env("SUPABASE_URL").rstrip("/"))
     supabase_anon_key: str = field(default_factory=lambda: _env("SUPABASE_ANON_KEY"))

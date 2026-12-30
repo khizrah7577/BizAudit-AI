@@ -1,7 +1,7 @@
 """Scoring. Keep this file and docs/SCORING.md in step."""
 from .base import WEIGHTS, Facts
 
-OVERALL_WEIGHTS = {"performance": 30, "seo": 25, "mobile": 15, "accessibility": 15, "security": 15}
+OVERALL_WEIGHTS = {"performance": 25, "seo": 20, "mobile": 15, "accessibility": 15, "security": 15, "business": 5, "content": 5}
 MIN_COVERAGE = 0.5  # below this share of evaluated weight a score is not published
 CRITICAL_CAP = 40  # a category with a critical failure cannot score higher
 GRADES = ((90, "Excellent"), (75, "Good"), (50, "Needs work"), (0, "Poor"))
@@ -28,10 +28,10 @@ def grade(score: int | None) -> str | None:
 def calculate(facts: Facts, results: list) -> dict:
     mobile, desktop = facts.performance["mobile"], facts.performance["desktop"]
     scores = {"performance": mobile["score"], "desktop_performance": desktop["score"],
-              "seo": None, "mobile": None, "accessibility": None, "security": None}
+              "seo": None, "mobile": None, "accessibility": None, "security": None, "business": None, "content": None}
     sources = {"performance": "Google Lighthouse"}
     if facts.availability["available"]:
-        for name in ("seo", "mobile", "accessibility", "security"):
+        for name in ("seo", "mobile", "accessibility", "security", "business", "content"):
             scores[name] = category_score([(r, o) for r, o in results if r.category == name])
             sources[name] = "BizAudit rules"
         if mobile["accessibility_score"] is not None:

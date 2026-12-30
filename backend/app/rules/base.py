@@ -10,7 +10,7 @@ from dataclasses import dataclass
 PRIORITIES = ("Critical", "High", "Medium", "Low")
 # How much a rule counts towards its category score. Documented in docs/SCORING.md.
 WEIGHTS = {"Critical": 10, "High": 6, "Medium": 3, "Low": 1}
-CATEGORIES = ("availability", "performance", "seo", "mobile", "accessibility", "security")
+CATEGORIES = ("availability", "performance", "seo", "mobile", "accessibility", "security", "business", "content")
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,10 @@ class Facts:
     seo: dict | None
     performance: dict
     site: dict
+    content: dict | None = None
+    business: dict | None = None
+    links: dict | None = None
+    lab: dict | None = None  # what our own browser saw: layout, axe, resources
 
     @property
     def mobile(self) -> dict:

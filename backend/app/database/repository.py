@@ -1,6 +1,6 @@
 """Storage. Supabase (PostgREST with the server-side service key) or in-memory for local trials."""
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import httpx
@@ -13,6 +13,18 @@ def now() -> str:
 def new_record(url: str, user_id: str | None) -> dict:
     return {"id": str(uuid.uuid4()), "url": url, "user_id": user_id, "status": "queued", "error": None,
             "created_at": now(), "updated_at": now()}
+
+
+def since(minutes: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+
+
+# What the overview, history and comparison pages need. Full reports hold screenshots and long lists.
+SUMMARY_KEYS = ("id", "url", "user_id", "status", "error", "created_at", "updated_at", "scores", "issues", "recommendations", "reused_from")
+
+
+def summarise(audit: dict) -> dict:
+    return {**{k: audit[k] for k in SUMMARY_KEYS if k in audit}, "summary": True}
 
 
 class MemoryRepository:
@@ -49,10 +61,19 @@ class MemoryRepository:
 
     async def list_for_user(self, user_id):
         rows = [dict(r) for r in self.items.values() if r["user_id"] == user_id]
-        return sorted(rows, key=lambda r: r["created_at"], reverse=True)[:50]
+        return [summarise(r) for r in sorted(rows, key=lambda r: r["created_at"], reverse=True)[:50]]
+
+    async def save_progress(self, audit_id, steps):
+        self.items[audit_id]["progress"] = steps
+
+    async def find_recent(self, url, user_id, minutes):
+        rows = [r for r in self.items.values() if r["url"] == url and r["user_id"] == user_id and r["status"] == "completed"
+                and r["created_at"] > since(minutes) and not r.get("reused_from")]
+        return dict(max(rows, key=lambda r: r["created_at"])) if rows else None
 
 
-RESULT_KEYS = ("availability", "seo", "seo_error", "performance", "site", "issues", "scores", "recommendations", "checks", "insights")
+RESULT_KEYS = ("availability", "seo", "seo_error", "performance", "site", "issues", "scores", "recommendations", "checks", "insights",
+               "results", "content", "business", "links", "browser", "reused_from")
 
 SCORE_KEYS = ("overall", "performance", "seo", "mobile", "accessibility", "security", "coverage")
 
@@ -119,9 +140,19 @@ class SupabaseRepository:
         await self.update(audit_id, {"status": audit["status"], "result": {k: audit.get(k) for k in RESULT_KEYS}})
 
     async def list_for_user(self, user_id):
-        rows = await self._call("GET", "audits", params={"user_id": f"eq.{user_id}", "select": "*",
-                                                         "order": "created_at.desc", "limit": "50"})
-        return [self._flatten(r) for r in rows]
+        rows = await self._call("GET", "audits", params={"user_id": f"eq.{user_id}", "order": "created_at.desc", "limit": "50",
+                                                         "select": "id,url,user_id,status,error,created_at,updated_at,scores:result->scores,"
+                                                                   "issues:result->issues,recommendations:result->recommendations"})
+        return [summarise({k: v for k, v in r.items() if v is not None or k in ("error", "user_id")}) for r in rows]
+
+    async def save_progress(self, audit_id, steps):
+        await self.update(audit_id, {"result": {"progress": steps}})
+
+    async def find_recent(self, url, user_id, minutes):
+        rows = await self._call("GET", "audits", params={
+            "url": f"eq.{url}", "user_id": f"eq.{user_id}" if user_id else "is.null", "status": "eq.completed",
+            "created_at": f"gt.{since(minutes)}", "result->>reused_from": "is.null", "select": "*", "order": "created_at.desc", "limit": "1"})
+        return self._flatten(rows[0]) if rows else None
 
     async def log_report(self, audit_id):
         await self._call("POST", "reports", json={"audit_id": audit_id, "format": "pdf"})

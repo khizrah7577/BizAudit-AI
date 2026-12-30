@@ -2,4 +2,11 @@ services:
   api:
     build: ./backend
     env_file: ./backend/.env
+    environment:
+      LAB_URL: http://lab:8100
     ports: ["8000:8000"]
+    depends_on: [lab]
+  # Not published: only the API may reach it.
+  lab:
+    build: ./lab
+    shm_size: 1gb

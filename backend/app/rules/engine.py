@@ -1,11 +1,11 @@
 """Runs every registered rule against the collected facts."""
-from . import accessibility, availability, mobile, performance, security, seo  # noqa: F401  (registers the rules)
+from . import accessibility, availability, business, content, mobile, performance, security, seo  # noqa: F401  (registers the rules)
 from . import plan, scoring
 from .base import PRIORITIES, REGISTRY, Facts
 
 
 def evaluate(facts: Facts) -> dict:
-    """Returns {"issues", "scores", "recommendations", "checks"} for one audit."""
+    """Returns {"issues", "scores", "recommendations", "checks", "results"} for one audit."""
     # Nothing about a page can be judged when it did not load.
     rules = REGISTRY.values() if facts.availability["available"] else [REGISTRY["unavailable"]]
     results = [(r, r.check(facts)) for r in rules]
@@ -19,4 +19,8 @@ def evaluate(facts: Facts) -> dict:
     return {"issues": issues, "scores": scores,
             "recommendations": plan.build(issues, passed, scores, facts.availability["available"]),
             "checks": {"passed": len(passed), "failed": len(issues),
-                       "no_data": sum(1 for _, o in results if o.status == "no_data")}}
+                       "no_data": sum(1 for _, o in results if o.status == "no_data")},
+            # Every check that applies to this page, so the interface can show what was looked at.
+            "results": [{"key": r.key, "category": r.category, "status": o.status,
+                         "title": r.title if o.status == "failed" else r.passed_title}
+                        for r, o in results if o.status != "not_applicable"]}

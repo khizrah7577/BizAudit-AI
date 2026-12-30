@@ -17,11 +17,13 @@ section[id] { scroll-margin-top: 6rem; }
   .btn-primary { @apply btn bg-plum text-white hover:bg-plum-dark; }
   .btn-ghost { @apply btn border border-ink/15 bg-paper text-ink hover:border-ink/40; }
   .input { @apply w-full rounded-2xl border border-line bg-white px-4 py-3 text-base text-ink placeholder:text-muted/80; }
+  .no-bar { scrollbar-width: none; }
+  .no-bar::-webkit-scrollbar { display: none; }
   .link { @apply font-semibold text-plum underline decoration-plum/30 underline-offset-4 hover:decoration-plum; }
 }
 
-/* Soft colour behind the page. Two washes, fixed in place, no animation. */
-.wash { background: radial-gradient(46rem 34rem at 88% -4%, #e3d9f8 0%, transparent 68%), radial-gradient(38rem 30rem at -6% 26rem, #fbdcc6b3 0%, transparent 66%), #fbf6ee; }
+/* Soft colour behind the page. Three washes, fixed in place, no animation. */
+.wash { background: radial-gradient(44rem 34rem at 92% -4%, #ddd0ff 0%, transparent 68%), radial-gradient(36rem 30rem at -8% 24rem, #ffd9c2 0%, transparent 66%), radial-gradient(34rem 26rem at 40% -12rem, #fff0b8 0%, transparent 70%), #fbf6ee; }
 
 .drift { animation: drift 7s ease-in-out infinite; }
 @keyframes drift { 50% { transform: translateY(-10px); } }
@@ -30,3 +32,26 @@ section[id] { scroll-margin-top: 6rem; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Clay drawings take their gradients from the svg around them. */
+.clay .fa { fill: var(--a); }
+.clay .fb { fill: var(--b); }
+
+/* Flip cards. Pressing turns the card; the pointer only tilts it. */
+.flip { perspective: 1400px; height: 30.5rem; }
+.flip-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.2, .8, .25, 1); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.flip.is-open .flip-inner { transform: rotateY(180deg); }
+.flip-face { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 1.75rem; border: 1px solid rgb(255 255 255 / .75); backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: inset 0 2px 0 rgb(255 255 255 / .55), 0 24px 44px -26px rgb(80 60 110 / .55); }
+.flip-back { transform: rotateY(180deg); }
+.flip.is-open .flip-inner[data-flat], .flip-inner[data-flat] .flip-back { transform: none; }
+.flip-inner[data-flat] { transform-style: flat; }
+.flip-inner[data-flat] .flip-face:not(.flip-back) { visibility: hidden; }
+.flip-face > button:focus-visible { outline-offset: -5px; border-radius: 1.75rem; }
+.flip .float { transition: transform .4s ease-out; }
+@media (hover: hover) { .flip:hover .float { transform: translateY(-5px) rotate(-4deg) scale(1.05); } }
+
+/* The waiting screen: one bead per step drops into place. */
+.bead { animation: bead .9s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes bead { from { transform: translateY(-26px) scale(.6); opacity: 0; } }
+.hop { animation: hop 1.5s ease-in-out infinite; }
+@keyframes hop { 0%, 100% { transform: none; } 40% { transform: translateY(-16px) rotate(6deg); } 55% { transform: translateY(-16px) rotate(6deg); } }

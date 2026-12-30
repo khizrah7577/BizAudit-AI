@@ -1,5 +1,4 @@
-"""Google PageSpeed Insights, which runs Lighthouse on Google's servers."""
-import asyncio
+"""Google PageSpeed Insights: an optional fallback, used only when our own Lighthouse run fails and a key is set."""
 import re
 
 import httpx
@@ -53,19 +52,22 @@ def parse(data: dict) -> dict:
     target = audits.get("target-size") or {}
     return {
         "available": score is not None,
-        "error": None if score is not None else "PageSpeed returned no performance score.",
+        "error": None if score is not None else "Lighthouse returned no performance score.",
         "score": None if score is None else round(score * 100),
         "lcp_ms": num("largest-contentful-paint"),
         "cls": num("cumulative-layout-shift"),
         "inp_ms": inp,
         "fcp_ms": num("first-contentful-paint"),
         "tbt_ms": num("total-blocking-time"),
+        "speed_index_ms": num("speed-index"),
+        "server_response_ms": num("server-response-time"),
         "tap_target_passed": None if target.get("score") is None else target["score"] >= 1,
         "accessibility_score": category("accessibility"),
         "best_practices_score": category("best-practices"),
         "seo_score": category("seo"),
         "lighthouse_version": lighthouse.get("lighthouseVersion"),
         "failed_checks": failed_checks(categories, audits),
+        "source": "pagespeed",
         # Used by the rules only; removed before the audit is stored.
         "lighthouse_audits": {k: {"score": a.get("score"), "title": _text(a.get("title"), 160),
                                   "display": _text(a.get("displayValue"), 120)} for k, a in audits.items()},
@@ -74,14 +76,14 @@ def parse(data: dict) -> dict:
 
 def unavailable(message: str) -> dict:
     return {"available": False, "error": message, "score": None, "lcp_ms": None, "cls": None,
-            "inp_ms": None, "fcp_ms": None, "tbt_ms": None, "tap_target_passed": None,
+            "inp_ms": None, "fcp_ms": None, "tbt_ms": None, "speed_index_ms": None, "server_response_ms": None, "tap_target_passed": None,
             "accessibility_score": None, "best_practices_score": None, "seo_score": None, "lighthouse_version": None,
-            "failed_checks": [], "lighthouse_audits": None}
+            "failed_checks": [], "lighthouse_audits": None, "source": None}
 
 
 async def run(url: str, strategy: str, api_key: str) -> dict:
     if not api_key:
-        return unavailable("Speed data needs a free Google PageSpeed key, which is not configured on the server.")
+        return unavailable("No PageSpeed key is set.")
     params = [("url", url), ("strategy", strategy), *(("category", c) for c in CATEGORIES)]
     try:
         async with httpx.AsyncClient(timeout=90) as client:
@@ -101,8 +103,3 @@ async def run(url: str, strategy: str, api_key: str) -> dict:
         return parse(r.json())
     except (ValueError, TypeError, KeyError, AttributeError):
         return unavailable("Google PageSpeed sent an unreadable response.")
-
-
-async def run_both(url: str, api_key: str) -> dict:
-    mobile, desktop = await asyncio.gather(run(url, "mobile", api_key), run(url, "desktop", api_key))
-    return {"mobile": mobile, "desktop": desktop}

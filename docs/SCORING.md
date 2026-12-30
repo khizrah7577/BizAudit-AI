@@ -6,11 +6,13 @@ The code is `backend/app/rules/scoring.py`. The rules are in the other files in 
 
 | Category | Weight in overall score | Where it comes from |
 |---|---|---|
-| Performance | 30% | Google Lighthouse mobile performance score, unchanged |
-| SEO | 25% | BizAudit rules |
+| Performance | 25% | Lighthouse mobile performance score, unchanged |
+| SEO | 20% | BizAudit rules |
 | Mobile | 15% | BizAudit rules, some of which use Lighthouse data |
-| Accessibility | 15% | Google Lighthouse score; BizAudit rules when Lighthouse is unavailable |
+| Accessibility | 15% | Lighthouse score; BizAudit rules when Lighthouse is unavailable |
 | Security | 15% | BizAudit rules |
+| Business | 5% | BizAudit rules |
+| Content | 5% | BizAudit rules |
 
 Availability is not scored. If a site is offline there are no scores at all.
 
@@ -29,7 +31,7 @@ Example: High passed (6), Medium failed (3), Low passed (1) gives 7 ÷ 10 = 70.
 
 ## Overall score
 
-The weighted average of the available categories. `coverage` says how much of the weight was available. Below 50% there is no overall score. Without a Google key, coverage is 55%, because performance and mobile are missing.
+The weighted average of the available categories. `coverage` says how much of the weight was available. Below 50% there is no overall score. Without the browser service, coverage is 60%, because performance and mobile are missing.
 
 Grades: 90+ Excellent, 75+ Good, 50+ Needs work, below 50 Poor.
 
@@ -44,5 +46,6 @@ A rule has a default priority and can raise or lower it from the evidence. Speed
 | Interaction to Next Paint (real visitors only) | 200 ms | 500 ms |
 | First Contentful Paint | 1.8 s | 3 s |
 | Total Blocking Time | 200 ms | 600 ms |
+| Speed Index, mobile / desktop | 3.4 s / 1.3 s | 5.8 s / 2.3 s |
 
 Limits such as title length or word count are common guidelines, not search engine rules.

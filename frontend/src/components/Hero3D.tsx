@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 
 const Scene3D = lazy(() => import('./Scene3D'))
 
@@ -11,15 +11,18 @@ function canRender3D() {
 /** The same scene drawn flat, for phones, reduced motion and browsers without WebGL. */
 const flat = (
   <svg viewBox="0 0 440 360" className="h-full w-full" aria-hidden="true">
-    <rect x="66" y="58" width="310" height="230" rx="24" fill="#fffdf9" stroke="#e9e0d3" />
-    <rect x="80" y="72" width="282" height="28" rx="14" fill="#cbb8f5" />
-    <circle cx="98" cy="86" r="5" fill="#f7b3c4" /><circle cx="114" cy="86" r="5" fill="#fbc09a" /><circle cx="130" cy="86" r="5" fill="#a5cbf2" />
-    <rect x="82" y="114" width="122" height="76" rx="14" fill="#f9d5de" /><circle cx="108" cy="140" r="11" fill="#fbc09a" />
-    <path d="M222 126h104M222 146h78M222 164h92M84 212h110M84 230h88M84 248h64" stroke="#e3d9f8" strokeWidth="10" strokeLinecap="round" />
-    <path d="M222 126h104" stroke="#7b5dd6" strokeWidth="10" strokeLinecap="round" />
-    <rect x="226" y="226" width="22" height="42" rx="7" fill="#a5cbf2" /><rect x="256" y="206" width="22" height="62" rx="7" fill="#f7b3c4" /><rect x="286" y="216" width="22" height="52" rx="7" fill="#fbc09a" /><rect x="316" y="188" width="22" height="80" rx="7" fill="#7b5dd6" />
-    <g className="drift"><path d="M94 304l26 26" stroke="#f7b3c4" strokeWidth="16" strokeLinecap="round" /><circle cx="68" cy="278" r="34" fill="#dcecff" fillOpacity=".75" stroke="#6246b8" strokeWidth="12" /></g>
-    <g className="drift" style={{ animationDelay: '-3s' }}><circle cx="376" cy="66" r="42" fill="#fffdf9" stroke="#e9e0d3" /><path d="M356 84a28 28 0 1 1 40 0" fill="none" stroke="#a5cbf2" strokeWidth="10" strokeLinecap="round" /><path d="M356 84a28 28 0 0 1 20-47" fill="none" stroke="#fbc09a" strokeWidth="10" strokeLinecap="round" /></g>
+    <g className="drift">
+      <g transform="rotate(-6 220 100)">
+        <rect x="112" y="18" width="216" height="166" rx="20" fill="#e9dcf7" /><rect x="108" y="12" width="216" height="166" rx="20" fill="#fffaf3" />
+        <rect x="118" y="22" width="196" height="24" rx="12" fill="#7b5dd6" /><circle cx="132" cy="34" r="4" fill="#ffa6c4" /><circle cx="145" cy="34" r="4" fill="#ffd45c" /><circle cx="158" cy="34" r="4" fill="#8adfb9" />
+        <rect x="120" y="56" width="90" height="62" rx="11" fill="#ffbf94" /><circle cx="141" cy="77" r="10" fill="#ffd45c" /><rect x="152" y="92" width="48" height="15" rx="7.5" fill="#ffa6c4" />
+        <path d="M225 64h76" stroke="#7b5dd6" strokeWidth="10" strokeLinecap="round" /><path d="M225 84h58M225 104h68" stroke="#eadff8" strokeWidth="10" strokeLinecap="round" />
+        <rect x="120" y="128" width="57" height="38" rx="10" fill="#93caff" /><rect x="187" y="128" width="57" height="38" rx="10" fill="#8adfb9" /><rect x="254" y="128" width="57" height="38" rx="10" fill="#ffa6c4" />
+      </g>
+    </g>
+    <g className="drift" style={{ animationDelay: '-2s' }}><circle cx="196" cy="196" r="6" fill="#7b5dd6" /><circle cx="214" cy="212" r="7" fill="#4da3f5" /><circle cx="238" cy="200" r="8" fill="#f0624a" /><circle cx="224" cy="232" r="6" fill="#ff8f4d" /><circle cx="206" cy="246" r="7" fill="#35b881" /><circle cx="244" cy="240" r="8" fill="#22aab1" /><circle cx="220" cy="262" r="6" fill="#ffc42e" /><circle cx="236" cy="272" r="7" fill="#f7628f" /></g>
+    <circle cx="170" cy="338" r="7.6" fill="#7b5dd6" /><circle cx="184" cy="338" r="7.6" fill="#f7628f" /><circle cx="199" cy="338" r="7.6" fill="#ffc42e" /><circle cx="214" cy="338" r="7.6" fill="#22aab1" /><circle cx="228" cy="338" r="7.6" fill="#35b881" /><circle cx="242" cy="338" r="7.6" fill="#ff8f4d" /><circle cx="257" cy="338" r="7.6" fill="#f0624a" /><circle cx="272" cy="338" r="7.6" fill="#4da3f5" /><circle cx="177" cy="326" r="7.6" fill="#ff8f4d" /><circle cx="192" cy="326" r="7.6" fill="#f0624a" /><circle cx="206" cy="326" r="7.6" fill="#4da3f5" /><circle cx="220" cy="326" r="7.6" fill="#7b5dd6" /><circle cx="235" cy="326" r="7.6" fill="#f7628f" /><circle cx="250" cy="326" r="7.6" fill="#ffc42e" /><circle cx="264" cy="326" r="7.6" fill="#22aab1" /><circle cx="170" cy="313" r="7.6" fill="#f7628f" /><circle cx="184" cy="313" r="7.6" fill="#ffc42e" /><circle cx="199" cy="313" r="7.6" fill="#22aab1" /><circle cx="214" cy="313" r="7.6" fill="#35b881" /><circle cx="228" cy="313" r="7.6" fill="#ff8f4d" /><circle cx="242" cy="313" r="7.6" fill="#f0624a" /><circle cx="257" cy="313" r="7.6" fill="#4da3f5" /><circle cx="272" cy="313" r="7.6" fill="#7b5dd6" /><circle cx="177" cy="300" r="7.6" fill="#f0624a" /><circle cx="192" cy="300" r="7.6" fill="#4da3f5" /><circle cx="206" cy="300" r="7.6" fill="#7b5dd6" /><circle cx="220" cy="300" r="7.6" fill="#f7628f" /><circle cx="235" cy="300" r="7.6" fill="#ffc42e" /><circle cx="250" cy="300" r="7.6" fill="#22aab1" /><circle cx="264" cy="300" r="7.6" fill="#35b881" />
+    <path d="M154 246v88a16 16 0 0 0 16 16h100a16 16 0 0 0 16-16v-88z" fill="#e4f2ff" fillOpacity=".38" stroke="#fff" strokeWidth="3" /><rect x="152" y="262" width="136" height="15" fill="#7b5dd6" fillOpacity=".9" /><ellipse cx="220" cy="246" rx="66" ry="7" fill="none" stroke="#fff" strokeWidth="4" />
   </svg>
 )
 
@@ -30,6 +33,14 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 export default function Hero3D() {
-  const [use3D] = useState(canRender3D)
-  return <div className="mx-auto h-[280px] w-full max-w-xl sm:h-[420px] lg:h-[520px] lg:max-w-none">{use3D ? <Boundary><Suspense fallback={flat}><Scene3D /></Suspense></Boundary> : flat}</div>
+  const [use3D, setUse3D] = useState(false)
+  useEffect(() => {
+    if (!canRender3D()) return
+    // The drawing shows first; the 3D version loads once the page is ready to use.
+    const start = () => setUse3D(true)
+    if (!('requestIdleCallback' in window)) { const t = setTimeout(start, 600); return () => clearTimeout(t) }
+    const id = requestIdleCallback(start, { timeout: 2500 })
+    return () => cancelIdleCallback(id)
+  }, [])
+  return <div className="mx-auto h-[300px] w-full max-w-xl sm:h-[420px] lg:h-[600px] lg:max-w-none">{use3D ? <Boundary><Suspense fallback={flat}><Scene3D /></Suspense></Boundary> : flat}</div>
 }

@@ -9,6 +9,7 @@ const DashboardLayout = lazy(() => import('./pages/dashboard/Layout'))
 const Overview = lazy(() => import('./pages/dashboard/Overview'))
 const NewAudit = lazy(() => import('./pages/dashboard/NewAudit'))
 const History = lazy(() => import('./pages/dashboard/History'))
+const Compare = lazy(() => import('./pages/dashboard/Compare'))
 const AuditResult = lazy(() => import('./pages/dashboard/AuditResult'))
 const Settings = lazy(() => import('./pages/dashboard/Support').then((m) => ({ default: m.Settings })))
 const Help = lazy(() => import('./pages/dashboard/Support').then((m) => ({ default: m.Help })))
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="new" element={<NewAudit />} />
         <Route path="history" element={<History />} />
         <Route path="reports" element={<History reportsOnly />} />
+        <Route path="compare" element={<Compare />} />
         <Route path="audits/:id" element={<AuditResult />} />
         <Route path="settings" element={<Settings />} />
         <Route path="help" element={<Help />} />

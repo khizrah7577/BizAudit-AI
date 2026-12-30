@@ -4,7 +4,7 @@ import { ErrorState, Loading, PageTitle } from '../../components/ui'
 import { useAsync } from '../../lib/useAsync'
 import { Link } from 'react-router-dom'
 
-const NAMES: Record<string, string> = { pagespeed: 'Google PageSpeed', rules: 'Audit rules', database: 'Database storage', auth: 'Sign-in', n8n: 'n8n notifications', insights: 'Optional AI notes' }
+const NAMES: Record<string, string> = { lab: 'Speed, phone and accessibility tests', rules: 'Audit rules', pagespeed: 'Google PageSpeed (optional backup)', database: 'Database storage', auth: 'Sign-in', n8n: 'n8n notifications (optional)', insights: 'AI notes (optional)' }
 
 export function Settings() {
   const email = useUser()
@@ -24,11 +24,12 @@ export function Settings() {
 }
 
 const FAQ = [
-  ['Why is a score unavailable?', 'Google PageSpeed may not be configured, may have timed out, or the site could not be loaded. We never estimate missing values.'],
-  ['Who writes the recommendations?', 'Fixed rules do. Each one looks at a measured fact about your page and has its own explanation and fix. No AI service is involved.'],
-  ['How is the overall score calculated?', 'Performance counts for 30%, SEO for 25%, and mobile, accessibility and security for 15% each. Parts that could not be measured are left out. With less than half of the weight available, there is no overall score.'],
+  ['Why is a score unavailable?', 'The page may have taken too long, blocked our test browser or failed to load. The report says which. We never estimate missing values.'],
+  ['Who writes the recommendations?', 'Fixed rules do. Each one looks at a measured fact about your page and has its own explanation and fix. If the owner of this site switches on AI notes, they appear in a separate box and never change a score or a fix.'],
+  ['How is the overall score calculated?', 'Performance counts for 25%, SEO for 20%, mobile, accessibility and security for 15% each, and business and content for 5% each. Parts that could not be measured are left out. With less than half of the weight available, there is no overall score.'],
   ['Why was my address rejected?', 'Only public websites on ports 80 and 443 can be audited. Local and private network addresses are blocked.'],
-  ['Does the audit crawl my whole site?', 'No. It checks the one page you submit.'],
+  ['Why do two audits of the same page differ a little?', 'Speed depends on the network and on how busy the site is at that moment. Differences of a few points are normal. An audit you repeat within 10 minutes reuses the first result unless you choose “Measure again”.'],
+  ['Does the audit crawl my whole site?', 'No. It checks the one page you submit and follows up to 30 of its links to see whether they work.'],
 ]
 
 export function Help() {

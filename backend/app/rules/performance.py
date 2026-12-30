@@ -1,5 +1,5 @@
-"""Speed rules. They explain Google's measurements; the performance score itself is Google's."""
-from .base import NO_DATA, PASSED, Facts, failed, rule
+"""Speed rules. They explain what Lighthouse measured; the performance score itself is Lighthouse's."""
+from .base import NO_DATA, NOT_APPLICABLE, PASSED, Facts, failed, rule
 
 # metric, name, good limit, poor limit (Google's published thresholds), unit, why, fix, effort
 METRICS = (
@@ -68,3 +68,61 @@ def _opportunity(ids):
 
 for _key, _ids, _title, _ok, _priority, _why, _fix, _effort in OPPORTUNITIES:
     rule(_key, "performance", _title, ok=_ok, priority=_priority, why=_why, fix=_fix, effort=_effort)(_opportunity(_ids))
+
+
+def _speed_index(strategy, good, poor):
+    def check(f: Facts):
+        value = f.performance[strategy].get("speed_index_ms")
+        if value is None:
+            return NO_DATA
+        return PASSED if value <= good else failed(
+            f"Measured {round(value)} ms on {strategy}. Good is {good} ms or less.", "High" if value > poor else "Medium")
+    rule(f"{strategy}-speed_index_ms", "performance", f"Page fills in slowly on {strategy}", ok=f"Page fills in quickly on {strategy}", priority="Medium",
+         why="Speed Index shows how long visitors watch the page being drawn.",
+         fix="Show the main content first: cut render-blocking files, load fonts early and delay carousels and animations.", effort="Moderate")(check)
+
+
+_speed_index("mobile", 3400, 5800)
+_speed_index("desktop", 1300, 2300)
+
+
+def _resources(f: Facts):
+    return (f.lab or {}).get("resources")
+
+
+@rule("page-weight", "performance", "Page is heavy", ok="Page weight is reasonable", priority="Medium",
+      why="Everything has to be downloaded, often over a phone connection that people pay for.",
+      fix="Start with the largest files listed under Performance. Usually these are images, video or scripts.", effort="Moderate")
+def page_weight(f: Facts):
+    r = _resources(f)
+    if not r:
+        return NO_DATA
+    mb = r["bytes"] / 1_000_000
+    return PASSED if mb <= 2.5 else failed(f"The phone version downloads {mb:.1f} MB. Try to stay under 2.5 MB.", "High" if mb > 6 else None)
+
+
+@rule("too-many-requests", "performance", "Many separate files", ok="Number of files is reasonable", priority="Low",
+      why="Each file adds work for the browser and another chance for a delay.",
+      fix="Remove plugins and tags you no longer use, and lazy-load images further down the page.", effort="Moderate")
+def request_count(f: Facts):
+    r = _resources(f)
+    if not r:
+        return NO_DATA
+    return PASSED if r["count"] <= 100 else failed(f"{r['count']} files are loaded, {r['third_party_count']} of them from other sites.")
+
+
+@rule("large-images", "performance", "Large image files", ok="Image files are a sensible size", priority="Medium",
+      why="One oversized photo can weigh more than the rest of the page.", fix="Resize images to the size they are shown at, and save them as WebP or AVIF.")
+def large_images(f: Facts):
+    if f.links is None:
+        return NO_DATA
+    sized = [i for i in f.links["images"] if i.get("bytes")]
+    if not f.links["images_total"]:
+        return NOT_APPLICABLE
+    if not sized:
+        return NO_DATA
+    big = [i for i in sized if i["bytes"] > 300_000]
+    if not big:
+        return PASSED
+    return failed(f"{len(big)} of {len(sized)} images checked are over 300 kB. The largest is {big[0]['bytes'] / 1_000_000:.1f} MB.",
+                  "High" if big[0]["bytes"] > 1_500_000 else None)

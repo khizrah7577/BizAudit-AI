@@ -33,20 +33,21 @@ function remember(id: string) {
   try { localStorage.setItem(STORE, JSON.stringify([id, ...savedIds().filter((x) => x !== id)].slice(0, 30))) } catch { /* storage blocked */ }
 }
 
-export async function startAudit(url: string): Promise<Audit> {
-  const res = await request('/api/audits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
+export async function startAudit(url: string, fresh = false): Promise<Audit> {
+  const res = await request('/api/audits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, fresh }) })
   const audit: Audit = await res.json()
   remember(audit.id)
-  runAudit(audit.id)
+  if (audit.status === 'queued') runAudit(audit.id)
   return audit
 }
 
 /** Vercel only works while a request is open, so this one carries the audit. The results page polls for progress. */
-function runAudit(id: string) {
+export function runAudit(id: string) {
   request(`/api/audits/${encodeURIComponent(id)}/run`, { method: 'POST' }).catch(() => { /* polling reports the outcome */ })
 }
 
 export const getAudit = async (id: string): Promise<Audit> => (await request(`/api/audits/${encodeURIComponent(id)}`)).json()
+const getSummary = async (id: string): Promise<Audit> => (await request(`/api/audits/${encodeURIComponent(id)}?view=summary`)).json()
 
 /** Signed-in users get their saved audits; guests get the ones started in this browser. */
 export async function listAudits(): Promise<Audit[]> {
@@ -55,7 +56,7 @@ export async function listAudits(): Promise<Audit[]> {
     for (const a of (await (await request('/api/audits')).json()) as Audit[]) byId.set(a.id, a)
   }
   const missing = savedIds().filter((id) => !byId.has(id))
-  const results = await Promise.allSettled(missing.map(getAudit))
+  const results = await Promise.allSettled(missing.map(getSummary))
   for (const r of results) {
     if (r.status === 'fulfilled') byId.set(r.value.id, r.value)
     else if (!(r.reason instanceof ApiError && r.reason.status === 404)) throw r.reason
