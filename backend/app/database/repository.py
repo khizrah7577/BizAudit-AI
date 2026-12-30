@@ -1,9 +1,12 @@
 """Storage. Supabase (PostgREST with the server-side service key) or in-memory for local trials."""
+import random
 import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import httpx
+
+from ..services.vitals import DAYS as FIELD_DAYS
 
 
 def now() -> str:
@@ -19,6 +22,11 @@ def since(minutes: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
 
 
+def site_names(host: str) -> tuple[str, str]:
+    bare = host.removeprefix("www.")
+    return bare, f"www.{bare}"
+
+
 # What the overview, history and comparison pages need. Full reports hold screenshots and long lists.
 SUMMARY_KEYS = ("id", "url", "user_id", "status", "error", "created_at", "updated_at", "scores", "issues", "recommendations", "reused_from")
 
@@ -32,6 +40,7 @@ class MemoryRepository:
 
     def __init__(self, capacity: int = 200):
         self.items: dict[str, dict] = {}
+        self.vitals: dict[str, dict] = {}
         self.capacity = capacity
 
     async def create(self, url, user_id):
@@ -70,6 +79,17 @@ class MemoryRepository:
         rows = [r for r in self.items.values() if r["url"] == url and r["user_id"] == user_id and r["status"] == "completed"
                 and r["created_at"] > since(minutes) and not r.get("reused_from")]
         return dict(max(rows, key=lambda r: r["created_at"])) if rows else None
+
+    async def knows_site(self, host):
+        return any(urlsplit(r["url"]).hostname in site_names(host) for r in self.items.values())
+
+    async def save_vital(self, row):
+        self.vitals[row["id"]] = {**row, "created_at": now()}
+        while len(self.vitals) > 5000:
+            self.vitals.pop(next(iter(self.vitals)))
+
+    async def field_values(self, page):
+        return [r for r in self.vitals.values() if r["page"] == page and r["created_at"] > since(FIELD_DAYS * 1440)]
 
 
 RESULT_KEYS = ("availability", "seo", "seo_error", "performance", "site", "issues", "scores", "recommendations", "checks", "insights",
@@ -153,6 +173,24 @@ class SupabaseRepository:
             "url": f"eq.{url}", "user_id": f"eq.{user_id}" if user_id else "is.null", "status": "eq.completed",
             "created_at": f"gt.{since(minutes)}", "result->>reused_from": "is.null", "select": "*", "order": "created_at.desc", "limit": "1"})
         return self._flatten(rows[0]) if rows else None
+
+    async def knows_site(self, host):
+        return bool(await self._call("GET", "websites", params={"domain": f"in.({','.join(site_names(host))})", "select": "id", "limit": "1"}))
+
+    async def save_vital(self, row):
+        # One visit can report twice when its value gets worse; the later value replaces the first.
+        await self._call("POST", "web_vitals", json={**row, "created_at": now()}, params={"on_conflict": "id"}, prefer="resolution=merge-duplicates")
+        if random.random() < 0.01:
+            await self._call("DELETE", "web_vitals", params={"created_at": f"lt.{since((FIELD_DAYS + 7) * 1440)}"})
+
+    async def field_values(self, page):
+        rows = []
+        for device in ("mobile", "desktop"):
+            for metric in ("INP", "LCP", "CLS"):
+                rows += await self._call("GET", "web_vitals", params={
+                    "page": f"eq.{page}", "device": f"eq.{device}", "metric": f"eq.{metric}", "created_at": f"gt.{since(FIELD_DAYS * 1440)}",
+                    "select": "device,metric,value", "order": "created_at.desc", "limit": "1000"})
+        return rows
 
     async def log_report(self, audit_id):
         await self._call("POST", "reports", json={"audit_id": audit_id, "format": "pdf"})

@@ -53,7 +53,7 @@ export function CheckList({ audit, card }: { audit: Audit; card: CardKey }) {
       {[...results].sort((a, b) => order[a.status] - order[b.status]).map((r) => (
         <li key={r.key} className={`flex items-start gap-2 ${r.status === 'no_data' ? 'text-muted' : ''}`}>
           {r.status === 'passed' ? <CircleCheck size={17} className="mt-0.5 shrink-0 text-[#2c7557]" aria-label="Passed" /> : r.status === 'failed' ? <AlertTriangle size={17} className="mt-0.5 shrink-0 text-[#b8472f]" aria-label="To fix" /> : <CircleHelp size={17} className="mt-0.5 shrink-0" aria-label="Not measured" />}
-          {r.title}{r.status === 'no_data' && ': not measured'}
+          <span className="min-w-0">{r.title}{r.status === 'no_data' && <>: not measured{r.reason && <span className="block text-xs">{r.reason}</span>}</>}</span>
         </li>
       ))}
     </ul>

@@ -3,6 +3,7 @@ import type { Audit } from './types'
 
 // Empty means the API is on the same address as the website, as it is on Vercel.
 const BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/$/, '')
+export const apiBase = BASE
 const STORE = 'bizaudit.auditIds'
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {

@@ -66,6 +66,11 @@ Google's current limits are shown under **APIs & Services > PageSpeed Insights A
 Create a project, run `supabase/schema.sql` in the SQL editor (or `supabase/migrations/002_rule_engine.sql` if you
 already ran version 1), then copy the URL and keys into the env files.
 
+## Real-visitor speed (optional)
+Interaction to Next Paint cannot be measured by a test run. To collect it, run `supabase/migrations/003_web_vitals.sql` once (new
+installations already have it), then add the line shown under **Performance > Real visitors** to your own website. It appears in
+audits made after 10 visits per device. Set `VITE_MONITOR_VISITS=true` to measure BizAudit's own visitors too.
+
 ## n8n (optional)
 Import `n8n/bizaudit-workflow.json`, activate it, put its production webhook URL in `N8N_WEBHOOK_URL`, and add
 email or CRM nodes. The payload has `event`, `audit_id`, `url`, `status`, `issue_count`. If you set a secret,

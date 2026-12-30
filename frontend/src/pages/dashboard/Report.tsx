@@ -5,6 +5,8 @@ import { CheckList } from '../../components/AuditCards'
 import { Badge, IssueCard, Ring } from '../../components/ui'
 import { cardData, cardFor, status, type CardKey, type Row } from '../../lib/cards'
 import { found, ms, num, plural, size } from '../../lib/format'
+import RealVisitors from '../../components/RealVisitors'
+import { verdict, whyMissing, type VitalKey } from '../../lib/vitals'
 import type { Audit, Metrics, Recommendations, Resource } from '../../lib/types'
 
 const SpeedChart = lazy(() => import('../../components/SpeedChart'))
@@ -43,15 +45,14 @@ function LighthouseChecks({ audit, category }: { audit: Audit; category: string 
   )
 }
 
-const LIMITS = { lcp_ms: [2500, 4000], cls: [0.1, 0.25], inp_ms: [200, 500], fcp_ms: [1800, 3000], tbt_ms: [200, 600] } as Record<string, [number, number]>
-const VITALS: [keyof Metrics, string, string][] = [
-  ['lcp_ms', 'Largest Contentful Paint', 'When the main content appears'], ['cls', 'Cumulative Layout Shift', 'How much the page jumps around'], ['inp_ms', 'Interaction to Next Paint', 'How fast it reacts to real visitors'],
-  ['fcp_ms', 'First Contentful Paint', 'When anything appears'], ['tbt_ms', 'Total Blocking Time', 'How long taps are ignored'], ['speed_index_ms', 'Speed Index', 'How fast the page fills in'],
+const VITALS: [VitalKey, string, string][] = [
+  ['lcp_ms', 'Largest Contentful Paint (LCP)', 'When the main content appears'], ['cls', 'Cumulative Layout Shift (CLS)', 'How much the page jumps around'],
+  ['fcp_ms', 'First Contentful Paint (FCP)', 'When anything appears'], ['tbt_ms', 'Total Blocking Time (TBT)', 'How long the page ignores taps while loading'], ['speed_index_ms', 'Speed Index', 'How fast the page fills in'],
 ]
-function verdict(key: string, value: unknown, strategy: string) {
-  const limit = key === 'speed_index_ms' ? (strategy === 'desktop' ? [1300, 2300] : [3400, 5800]) : LIMITS[key]
-  if (typeof value !== 'number') return null
-  return value <= limit[0] ? ['Good', 'bg-[#cdeedd] text-[#1d5a41]'] : value <= limit[1] ? ['Could be better', 'bg-[#f9e6b0] text-[#654808]'] : ['Poor', 'bg-[#f8c9cf] text-[#7c1f2c]']
+function Vital({ m, name, device }: { m: Metrics; name: VitalKey; device: 'mobile' | 'desktop' }) {
+  const value = m[name], v = verdict(name, value, device)
+  if (!v) return <span className="block max-w-[15rem] whitespace-normal text-muted">Not measured<span className="block text-xs">{whyMissing(m, name)}</span></span>
+  return <span className="inline-grid gap-1">{name === 'cls' ? num(value) : ms(value)}<span className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${v.tone}`}>{v.label}</span></span>
 }
 
 function Speed({ audit }: { audit: Audit }) {
@@ -59,17 +60,17 @@ function Speed({ audit }: { audit: Audit }) {
   const { mobile, desktop } = perf
   if (!mobile.available && !desktop.available) return <div className="card bg-gradient-to-br from-[#fff1bd] to-paper p-7 sm:p-9"><h3 className="font-display text-2xl font-normal">Speed was not measured</h3><p className="mt-2 max-w-xl">{mobile.error}</p><p className="mt-2 max-w-xl text-muted">We don’t estimate speed, so this part is left out of the overall score.</p></div>
   const chart = ([['Largest paint', 'lcp_ms'], ['First paint', 'fcp_ms'], ['Blocking', 'tbt_ms'], ['Speed Index', 'speed_index_ms']] as const).map(([name, k]) => ({ name, Phone: mobile[k], Computer: desktop[k] }))
-  const show = (k: keyof Metrics, v: unknown) => (k === 'inp_ms' && v == null ? 'No visitor data' : k === 'cls' ? num(v as number | null) : ms(v as number | null))
   const files = (list: Resource[]) => list.map((r) => [<a key="u" className="hover:underline" href={r.url} target="_blank" rel="noreferrer nofollow">{r.url.replace(/^https?:\/\//, '').slice(0, 90)}</a>, r.type, size(r.bytes), ms(r.ms)])
   const res = audit.browser?.resources.mobile
   return (
     <>
-      {([['Phone', mobile], ['Computer', desktop]] as const).map(([n, m]) => m.error && <p key={n} className="card mb-4 p-5"><span className="font-semibold">{n}:</span> {m.error}</p>)}
+      {([['Phone', mobile], ['Computer', desktop]] as const).map(([n, m]) => (m.error || m.note) && <p key={n} className="card mb-4 p-5"><span className="font-semibold">{n}:</span> {m.error} {m.note}</p>)}
       <div className="grid gap-4 sm:grid-cols-2">{([['Phone', mobile], ['Computer', desktop]] as const).map(([n, m]) => (
         <div key={n} className="card p-5"><h3 className="mb-4 text-lg">{n}</h3><div className="grid grid-cols-4 gap-2 text-center text-xs text-muted">{([['Speed', m.score], ['Access', m.accessibility_score], ['Practices', m.best_practices_score], ['SEO', m.seo_score]] as const).map(([l, s]) => <div key={l} className="grid justify-items-center gap-1.5"><Ring label={`${n} ${l}`} score={s} size={56} /><span>{l}</span></div>)}</div></div>
       ))}</div>
       <Part title="Phone and computer compared"><div className="card h-80 p-4 sm:p-6"><Suspense fallback={null}><SpeedChart rows={chart} names={['Phone', 'Computer']} /></Suspense></div></Part>
-      <Part title="Core Web Vitals and more"><Table head={['Measurement', 'Phone', 'Computer']} rows={VITALS.map(([k, name, hint]) => [<span key="n" className="break-normal"><span className="font-medium">{name}</span><span className="block text-muted">{hint}</span></span>, ...([['mobile', mobile], ['desktop', desktop]] as const).map(([s, m]) => { const v = verdict(k, m[k], s); return <span key={s} className="inline-grid gap-1">{show(k, m[k])}{v && <span className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${v[1]}`}>{v[0]}</span>}</span> })])} /></Part>
+      <Part title="Speed measurements" note="Measured by Lighthouse in a real Chrome browser, once as a phone and once as a computer."><Table head={['Measurement', 'Phone', 'Computer']} rows={VITALS.map(([k, name, hint]) => [<span key="n" className="break-normal"><span className="font-medium">{name}</span><span className="block text-muted">{hint}</span></span>, <Vital key="m" m={mobile} name={k} device="mobile" />, <Vital key="d" m={desktop} name={k} device="desktop" />])} /></Part>
+      <Part title="Real visitors" note="INP is how fast the page reacts to taps and clicks. A test run has no visitors, so it can only come from people who used the page."><RealVisitors audit={audit} /></Part>
       {res && <Part title="What the phone downloads" note={`${plural(res.count, 'file')}, ${size(res.bytes)} in total. ${res.third_party_count} come from other sites.`}>
         <ul className="card space-y-3 p-5 sm:p-6">{res.by_type.map((t) => <li key={t.type} className="grid grid-cols-[6rem_1fr_4.5rem] items-center gap-3 text-sm"><span>{t.type} <span className="text-muted">({t.count})</span></span><span className="h-3 overflow-hidden rounded-full bg-[#f3ebdf]"><span className="block h-full rounded-full bg-[#eab308]" style={{ width: `${res.bytes ? Math.max(1, (t.bytes / res.bytes) * 100) : 0}%` }} /></span><span className="text-right tabular-nums">{size(t.bytes)}</span></li>)}</ul>
         <div className="mt-5 space-y-5"><Table head={['Slowest files', 'Type', 'Size', 'Time']} rows={files(res.slowest.slice(0, 5))} /><Table head={['Largest files', 'Type', 'Size', 'Time']} rows={files(res.largest.slice(0, 5))} /></div>

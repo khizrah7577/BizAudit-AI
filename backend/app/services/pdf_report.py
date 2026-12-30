@@ -100,10 +100,11 @@ def build_pdf(audit: dict) -> bytes:
                       ["Response time", _fmt(a["response_time_ms"], " ms")]], [WIDTH / 2] * 2), Spacer(1, 12)]
     rows = _checks(audit)
     if rows:
-        story += [_table([["Checks", "Passed", "To fix", "No data"], *rows], [WIDTH / 2, WIDTH / 6, WIDTH / 6, WIDTH / 6]), Spacer(1, 12)]
+        story += [_table([["Checks", "Passed", "To fix", "Not measured"], *rows], [WIDTH / 2, WIDTH / 6, WIDTH / 6, WIDTH / 6]), Spacer(1, 12)]
     if perf["mobile"]["available"] or perf["desktop"]["available"]:
         story.append(_table([["Phone and computer compared", "Mobile", "Desktop"]] + [
-                  [name, *(_fmt(None if (v := perf[s].get(key)) is None else round(v, 3) if key == "cls" else round(v), unit) for s in ("mobile", "desktop"))]
+                  [name, *("Field data unavailable" if key == "inp_ms" and perf[s].get(key) is None else
+                          _fmt(None if (v := perf[s].get(key)) is None else round(v, 3) if key == "cls" else round(v), unit) for s in ("mobile", "desktop"))]
                   for name, key, unit in (("Performance score", "score", ""), ("Largest Contentful Paint", "lcp_ms", " ms"),
                                           ("Cumulative Layout Shift", "cls", ""), ("Interaction to Next Paint (real visitors)", "inp_ms", " ms"),
                                           ("First Contentful Paint", "fcp_ms", " ms"), ("Total Blocking Time", "tbt_ms", " ms"),
@@ -111,6 +112,7 @@ def build_pdf(audit: dict) -> bytes:
                                           ("Best practices score", "best_practices_score", ""), ("SEO score", "seo_score", ""))],
                      [WIDTH / 2, WIDTH / 4, WIDTH / 4]))
     story += [_p(f"{k.capitalize()}: {perf[k]['error']}", SMALL) for k in ("mobile", "desktop") if perf[k]["error"]]
+    story += [_p(f"{k.capitalize()}: {perf[k]['note']}", SMALL) for k in ("mobile", "desktop") if perf[k].get("note")]
 
     story.append(_p(f"Findings ({len(audit['issues'])})", H2))
     story += [_issue(i) for i in audit["issues"]] or [_p("None of the checks that ran found a problem.")]

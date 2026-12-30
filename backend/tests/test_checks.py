@@ -1,6 +1,7 @@
 """The checks added in version 3: browser results, links, cookies, content, business, reuse and the optional AI notes."""
 import asyncio
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -253,3 +254,69 @@ def test_supabase_lists_stay_small(monkeypatch):
     assert "*" not in seen[0]["select"] and "browser" not in seen[0]["select"]  # screenshots would exceed the response limit
     asyncio.run(repo.find_recent("https://a.example/", None, 10))
     assert (seen[1]["user_id"], seen[1]["result->>reused_from"], seen[1]["status"]) == ("is.null", "is.null", "eq.completed")
+
+
+LHR = {"categories": {"performance": {"score": None, "auditRefs": []}}, "audits": {
+    "largest-contentful-paint": {"score": None, "scoreDisplayMode": "error", "errorMessage": "The page did not display content that qualifies (NO_LCP)"},
+    "total-blocking-time": {"score": None, "scoreDisplayMode": "error", "errorMessage": "x (NO_LCP)"},
+    "first-contentful-paint": {"score": 1, "numericValue": 607.6}, "cumulative-layout-shift": {"score": 1, "numericValue": 0},
+    "speed-index": {"score": 1, "numericValue": 900}, "unused-javascript": {"score": None, "scoreDisplayMode": "error", "errorMessage": "boom"},
+    "image-delivery-insight": {"score": None, "scoreDisplayMode": "notApplicable"}, "cache-insight": {"score": 1, "scoreDisplayMode": "metricSavings"}}}
+
+
+def _perf_results(metrics, lab_data=None):
+    from tests.test_rules import facts
+    report = evaluate(replace(facts(mobile=metrics, desktop=metrics), lab=lab_data))
+    return {r["key"]: r for r in report["results"] if r["category"] == "performance"}, report
+
+
+def test_missing_lcp_keeps_the_rest_and_never_counts_as_passed():
+    from app.scanners import pagespeed
+    m = pagespeed.parse({"lighthouseResult": LHR})
+    assert (m["score"], m["lcp_ms"], m["tbt_ms"], m["fcp_ms"], m["cls"], m["speed_index_ms"]) == (None, None, None, 607.6, 0, 900)
+    assert m["available"] and "fades in" in m["missing"]["lcp_ms"] and "fades in" in m["error"]
+    results, report = _perf_results(m)
+    assert results["mobile-lcp_ms"]["status"] == results["mobile-tbt_ms"]["status"] == results["mobile-inp_ms"]["status"] == "no_data"
+    assert "fades in" in results["mobile-lcp_ms"]["reason"] and "Field data unavailable" in results["mobile-inp_ms"]["reason"]
+    assert results["mobile-fcp_ms"]["status"] == results["cache-policy"]["status"] == "passed"
+    assert results["unused-js"]["status"] == "no_data"  # it broke off; this used to count as passed
+    assert "image-delivery" not in results
+    assert report["scores"]["performance"] is None
+
+
+def test_text_compression_uses_real_transfer_sizes():
+    from app.scanners import pagespeed
+    m = pagespeed.parse({"lighthouseResult": LHR})
+
+    def status(text):
+        res = {"count": 3, "bytes": 1000, "third_party_count": 0, "text": text}
+        return _perf_results(m, {"resources": res, "layout": None, "axe": None})[0].get("text-compression", {}).get("status")
+    assert status({"checked": 4, "uncompressed": 0, "bytes": 0, "examples": []}) == "passed"
+    assert status({"checked": 4, "uncompressed": 1, "bytes": 90_000, "examples": ["https://a.test/app.js"]}) == "failed"
+    assert status({"checked": 0, "uncompressed": 0, "bytes": 0, "examples": []}) is None  # does not apply
+
+
+def test_inp_needs_enough_real_visits():
+    from app.services import vitals
+    rows = [{"device": "mobile", "metric": "INP", "value": v} for v in range(100, 1000, 100)]
+    perf = {"mobile": {"inp_ms": None, "tbt_ms": 50}, "desktop": {"inp_ms": None}}
+    vitals.attach(perf, rows)
+    assert perf["mobile"]["inp_ms"] is None and perf["mobile"]["field"]["inp_ms"] == {"visits": 9, "value": None}
+    vitals.attach(perf, rows + [{"device": "mobile", "metric": "INP", "value": 1000}])
+    assert perf["mobile"]["inp_ms"] == 800 and perf["desktop"]["inp_ms"] is None
+
+
+def test_vitals_endpoint_only_accepts_the_page_itself(client):  # noqa: F811
+    from app.api.deps import repo
+    client.post("/api/audits", json={"url": "https://www.example.com/shop"})
+
+    def send(origin="https://example.com", **changes):
+        body = {"page": "https://example.com/shop/?email=me@x.com", "device": "mobile", "metric": "INP", "value": 120, "id": "v5-1234567-89"} | changes
+        return client.post("/api/vitals", content=json.dumps(body), headers={"Origin": origin, "Content-Type": "text/plain"}).status_code
+    assert send() == 204 and send(value=240) == 204
+    stored = asyncio.run(repo.field_values("example.com/shop"))
+    assert [(r["value"], r["page"]) for r in stored] == [(240.0, "example.com/shop")]  # one visit, no query string
+    assert send(origin="https://evil.example") == 403
+    assert send(origin="https://other.org", page="https://other.org/") == 403  # never audited
+    assert [send(value=v) for v in (-1, "NaN", 1e9)] == [422] * 3 and send(metric="TBT") == 422
+    assert client.post("/api/vitals", content="nonsense", headers={"Origin": "https://example.com"}).status_code == 422

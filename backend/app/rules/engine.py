@@ -22,5 +22,6 @@ def evaluate(facts: Facts) -> dict:
                        "no_data": sum(1 for _, o in results if o.status == "no_data")},
             # Every check that applies to this page, so the interface can show what was looked at.
             "results": [{"key": r.key, "category": r.category, "status": o.status,
-                         "title": r.title if o.status == "failed" else r.passed_title}
+                         "title": r.title if o.status == "failed" else r.passed_title,
+                         **({"reason": o.evidence} if o.status == "no_data" and o.evidence else {})}
                         for r, o in results if o.status != "not_applicable"]}

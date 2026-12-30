@@ -6,6 +6,22 @@ import httpx
 ENDPOINT = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
 
 
+# metric -> Lighthouse audit. INP is missing on purpose: only real visitors can produce it.
+METRIC_AUDITS = {"lcp_ms": "largest-contentful-paint", "cls": "cumulative-layout-shift", "fcp_ms": "first-contentful-paint",
+                 "tbt_ms": "total-blocking-time", "speed_index_ms": "speed-index"}
+METHOD_NOTES = {
+    "animations_off": "This page’s main content fades in, and Chrome records no Largest Contentful Paint for content that starts "
+                      "invisible. We measured the page again with its animations switched off. Real visitors also wait for the fade.",
+    "tbt_separate": "Total Blocking Time comes from a second run, because Lighthouse could not derive it from the first."}
+
+
+def why_missing(audit: dict | None) -> str:
+    message = _text((audit or {}).get("errorMessage"), 200)
+    if "NO_LCP" in message:
+        return "Chrome recorded no Largest Contentful Paint. This happens when the main content fades in or is drawn on a canvas."
+    return f"Lighthouse could not measure this: {message}" if message else "Lighthouse did not report this."
+
+
 CATEGORIES = ("performance", "accessibility", "best-practices", "seo")
 SKIPPED_MODES = {"informative", "manual", "notApplicable", "error"}
 
@@ -50,16 +66,22 @@ def parse(data: dict) -> dict:
     field = (data.get("loadingExperience") or {}).get("metrics") or {}
     inp = (field.get("INTERACTION_TO_NEXT_PAINT") or {}).get("percentile")
     target = audits.get("target-size") or {}
+    metrics = {key: num(audit) for key, audit in METRIC_AUDITS.items()}
+    missing = {key: why_missing(audits.get(METRIC_AUDITS[key])) for key, value in metrics.items() if value is None}
+    measured = score is not None or any(v is not None for v in metrics.values())
+    error = None
+    if score is None:
+        error = "Lighthouse returned no measurements." if not measured else \
+            f"Lighthouse gives no score when a measurement is missing. {next(iter(missing.values()), '')}".strip()
     return {
-        "available": score is not None,
-        "error": None if score is not None else "Lighthouse returned no performance score.",
+        "available": measured,
+        "error": error,
+        "missing": missing,
+        "note": METHOD_NOTES.get(data.get("method")),
+        "field": None,
         "score": None if score is None else round(score * 100),
-        "lcp_ms": num("largest-contentful-paint"),
-        "cls": num("cumulative-layout-shift"),
+        **metrics,
         "inp_ms": inp,
-        "fcp_ms": num("first-contentful-paint"),
-        "tbt_ms": num("total-blocking-time"),
-        "speed_index_ms": num("speed-index"),
         "server_response_ms": num("server-response-time"),
         "tap_target_passed": None if target.get("score") is None else target["score"] >= 1,
         "accessibility_score": category("accessibility"),
@@ -69,13 +91,13 @@ def parse(data: dict) -> dict:
         "failed_checks": failed_checks(categories, audits),
         "source": "pagespeed",
         # Used by the rules only; removed before the audit is stored.
-        "lighthouse_audits": {k: {"score": a.get("score"), "title": _text(a.get("title"), 160),
+        "lighthouse_audits": {k: {"score": a.get("score"), "mode": a.get("scoreDisplayMode"), "title": _text(a.get("title"), 160),
                                   "display": _text(a.get("displayValue"), 120)} for k, a in audits.items()},
     }
 
 
 def unavailable(message: str) -> dict:
-    return {"available": False, "error": message, "score": None, "lcp_ms": None, "cls": None,
+    return {"available": False, "error": message, "missing": {}, "note": None, "field": None, "score": None, "lcp_ms": None, "cls": None,
             "inp_ms": None, "fcp_ms": None, "tbt_ms": None, "speed_index_ms": None, "server_response_ms": None, "tap_target_passed": None,
             "accessibility_score": None, "best_practices_score": None, "seo_score": None, "lighthouse_version": None,
             "failed_checks": [], "lighthouse_audits": None, "source": None}

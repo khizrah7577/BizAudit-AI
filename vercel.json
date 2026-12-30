@@ -55,7 +55,7 @@
       "functions": {
         "server.js": {
           "maxDuration": 300,
-          "includeFiles": "{lab/,}node_modules/**"
+          "includeFiles": "{lab/,}{*.js,node_modules/**}"
         }
       }
     }

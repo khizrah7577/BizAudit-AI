@@ -43,6 +43,11 @@ NO_DATA = Outcome("no_data")  # the fact could not be collected
 NOT_APPLICABLE = Outcome("not_applicable")  # the check makes no sense for this page
 
 
+def no_data(reason: str) -> Outcome:
+    """Could not be collected, with the reason to show."""
+    return Outcome("no_data", reason)
+
+
 def failed(evidence: str, priority: str | None = None, credit: float = 0.0) -> Outcome:
     return Outcome("failed", evidence, priority, credit)
 

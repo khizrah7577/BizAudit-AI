@@ -50,7 +50,7 @@ export function cardData(audit: Audit, key: CardKey): CardData {
   } else if (key === 'performance') {
     stats = [['Phone', dash(mobile?.score)], ['Computer', dash(desktop?.score)], ['Page weight', browser?.resources.mobile ? size(browser.resources.mobile.bytes) : '–']]
     const slow = browser?.resources.mobile?.slowest[0]
-    if (mobile?.available || desktop?.available) facts = [['Largest paint (LCP)', `${ms(mobile?.lcp_ms)} / ${ms(desktop?.lcp_ms)}`], ['Layout shift (CLS)', `${num(mobile?.cls)} / ${num(desktop?.cls)}`], ['First paint (FCP)', `${ms(mobile?.fcp_ms)} / ${ms(desktop?.fcp_ms)}`], ['Blocking time (TBT)', `${ms(mobile?.tbt_ms)} / ${ms(desktop?.tbt_ms)}`], ['Speed Index', `${ms(mobile?.speed_index_ms)} / ${ms(desktop?.speed_index_ms)}`], ...(slow ? [['Slowest file', `${slow.url.split('/').pop()?.split('?')[0] || 'the page itself'} (${ms(slow.ms)})`] as Row] : [])]
+    if (mobile?.available || desktop?.available) facts = [['Largest paint (LCP)', `${ms(mobile?.lcp_ms)} / ${ms(desktop?.lcp_ms)}`], ['Layout shift (CLS)', `${num(mobile?.cls)} / ${num(desktop?.cls)}`], ['First paint (FCP)', `${ms(mobile?.fcp_ms)} / ${ms(desktop?.fcp_ms)}`], ['Blocking time (TBT)', `${ms(mobile?.tbt_ms)} / ${ms(desktop?.tbt_ms)}`], ['Speed Index', `${ms(mobile?.speed_index_ms)} / ${ms(desktop?.speed_index_ms)}`], ['Real visitors (INP)', mobile?.inp_ms == null && desktop?.inp_ms == null ? 'Field data unavailable' : `${ms(mobile?.inp_ms)} / ${ms(desktop?.inp_ms)}`], ...(slow ? [['Slowest file', `${slow.url.split('/').pop()?.split('?')[0] || 'the page itself'} (${ms(slow.ms)})`] as Row] : [])]
     else missing = mobile?.error ?? null
   } else if (key === 'mobile') {
     stats = [['Phone speed', dash(mobile?.score)], ['Fits the screen', phone ? yes(phone.overflow <= 5) : '–'], ['Tiny buttons', dash(phone?.tiny_targets)]]
@@ -72,9 +72,10 @@ export function cardData(audit: Audit, key: CardKey): CardData {
     if (text) facts = [['Most used', text.keywords.slice(0, 4).map((k) => k.term).join(', ') || '–'], ['Words per sentence', dash(text.readability?.words_per_sentence)], ['Headings', String(text.headings)], ['Images and videos', String(text.media)], ['Language', text.language ?? 'Not declared']]
   }
   const failed = results.filter((r) => r.status === 'failed').length, passed = results.filter((r) => r.status === 'passed').length
+  const unmeasured = results.filter((r) => r.status === 'no_data').length
   const summary = key === 'health' ? audit.recommendations?.summary ?? ''
     : !passed && !failed ? missing ?? 'Nothing here could be measured.'
-      : `${passed} of ${plural(passed + failed, 'check')} passed.${issues[0] ? ` Most important: ${issues[0].title.toLowerCase().replace(/\b(https?|h1|h2|seo|css|javascript|xml|url)\b/g, (w) => (w === 'javascript' ? 'JavaScript' : w.toUpperCase()))}.` : ' Nothing to fix.'}`
+      : `${passed} of ${plural(passed + failed, 'completed check')} passed.${unmeasured ? ` ${unmeasured} could not be measured and ${unmeasured === 1 ? 'does' : 'do'} not count.` : ''}${issues[0] ? ` Most important: ${issues[0].title.toLowerCase().replace(/\b(https?|h1|h2|seo|css|javascript|xml|url)\b/g, (w) => (w === 'javascript' ? 'JavaScript' : w.toUpperCase()))}.` : ' Nothing to fix.'}`
   return { score: score ?? null, issues, results, stats, facts, summary, missing }
 }
 

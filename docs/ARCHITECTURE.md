@@ -56,4 +56,5 @@ Then set `INSIGHT_PROVIDER=ollama`. The text is shown separately and labelled as
 - One page is audited, not a whole site.
 - Up to 20 internal and 10 external links are followed. Sites that refuse automated visitors are reported as unverified, not broken.
 - Trust signals and calls to action are recognised by wording, in English only. Reading ease is also English only.
-- Speed varies between runs and machines. Interaction to Next Paint needs real visitors, so it only appears with a PageSpeed key.
+- Speed varies between runs and machines. Interaction to Next Paint needs real visitors, so it only appears with `/vitals.js` on the page or a PageSpeed key.
+- Anyone can send numbers to `/api/vitals` with a hand-written request, like any browser-side statistics. Checks on origin, range and rate limit the damage; the numbers never change the Lighthouse score.

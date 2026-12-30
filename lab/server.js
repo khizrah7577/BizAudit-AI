@@ -1,7 +1,7 @@
 import express from 'express'
-import { audit } from './audit.js'
+import { runAudit } from './run.js'
 
-const LIMIT_MS = 100_000
+const LIMIT_MS = Number(process.env.LIMIT_MS ?? 100_000)
 const app = express()
 app.use(express.json({ limit: '10kb' }))
 
@@ -19,11 +19,7 @@ app.post('/audit', async (req, res) => {
   if (waiting >= 3) return res.status(503).json({ error: 'The browser is busy with other audits. Try again in a minute.' })
   waiting += 1
   const started = Date.now()
-  const turn = tail.then(() => {
-    let timer
-    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('The page took too long to test.')), LIMIT_MS) })
-    return Promise.race([audit(parsed.href, strategy), timeout]).finally(() => clearTimeout(timer))
-  })
+  const turn = tail.then(() => runAudit(parsed.href, strategy, LIMIT_MS))
   tail = turn.catch(() => {})
   try {
     const cpu = process.cpuUsage()

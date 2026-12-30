@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import audit, reports
+from .api import audit, reports, vitals
 from .api.deps import repo
 from .config import settings
 from .insights.provider import get_provider
@@ -39,3 +39,4 @@ async def health():
 
 app.include_router(audit.router)
 app.include_router(reports.router)
+app.include_router(vitals.router)

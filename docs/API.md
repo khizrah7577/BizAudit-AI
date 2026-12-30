@@ -10,6 +10,7 @@ Base URL: `http://localhost:8000`. Interactive docs: `/docs`.
 | GET | `/api/audits/{id}` | Poll until `status` is `completed` or `failed`. While running, `progress` lists the steps. `?view=summary` leaves out the long lists |
 | GET | `/api/audits` | Signed-in user's latest 50 audits (Bearer token required) |
 | GET | `/api/audits/{id}/report.pdf` | PDF of a completed audit |
+| POST | `/api/vitals` | Real-visitor measurement from `/vitals.js`: `{page, device, metric, value, id}`. The `Origin` header must match the page, and the site must have been audited before |
 
 Errors are `{"detail": "..."}`: 401 bad session, 404 unknown or not yours, 409 not finished, 413 body too large,
 422 invalid or blocked URL, 429 rate limited.

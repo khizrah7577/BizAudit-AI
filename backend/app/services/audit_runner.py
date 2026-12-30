@@ -7,7 +7,7 @@ from ..insights.provider import add_insights
 from ..rules import Facts, evaluate
 from ..scanners import availability, lab, links, page as page_scan, pagespeed, seo, site
 from ..security.ssrf import FetchError, UnsafeURLError, safe_fetch
-from . import notify
+from . import notify, vitals
 
 log = logging.getLogger("bizaudit.audit")
 _slots = asyncio.Semaphore(3)
@@ -57,13 +57,13 @@ async def _browser_test(url: str, strategy: str) -> tuple[dict, dict]:
     started = time.monotonic()
     metrics, seen = await lab.run(settings.lab_url, url, strategy)
     # Only after a quick failure: a second slow test would run past the 300 seconds Vercel allows.
-    if not metrics["available"] and settings.pagespeed_api_key and time.monotonic() - started < 30:
+    if metrics["score"] is None and settings.pagespeed_api_key and time.monotonic() - started < 30:
         fallback = await pagespeed.run(url, strategy, settings.pagespeed_api_key)
-        metrics = fallback if fallback["available"] else metrics
+        metrics = fallback if fallback["score"] is not None else metrics
     return metrics, seen
 
 
-async def collect(url: str, progress: Progress | None = None) -> dict:
+async def collect(url: str, progress: Progress | None = None, field_data=None) -> dict:
     """Run every check. Missing data stays missing; nothing is estimated."""
     progress = progress or Progress()
     seo_data, seo_error, page = None, None, None
@@ -99,6 +99,11 @@ async def collect(url: str, progress: Progress | None = None) -> dict:
             progress.track("links", links.check(page.body, page.final_url) if seo_data else no_links(), None),
             phone_then_computer())
         perf = {"mobile": mobile, "desktop": desktop}
+        if field_data:
+            try:
+                vitals.attach(perf, await field_data(vitals.page_key(page.final_url)))
+            except Exception:  # an extra, for example when the table has not been created yet
+                log.warning("Could not read real-visitor measurements", exc_info=True)
         if seo_data:
             words = seo_data["word_count"]
             if words < MIN_WORDS and seen["html"]:
@@ -129,7 +134,7 @@ async def run_audit(audit_id: str, repo) -> None:
             audit = await repo.claim(audit_id)
             if not audit:
                 return  # Another request is already running it.
-            results = await collect(audit["url"], Progress(lambda steps: repo.save_progress(audit_id, steps)))
+            results = await collect(audit["url"], Progress(lambda steps: repo.save_progress(audit_id, steps)), repo.field_values)
             audit.pop("progress", None)
             audit.update(results)
             audit["insights"] = await add_insights(audit, settings.insight_provider)
